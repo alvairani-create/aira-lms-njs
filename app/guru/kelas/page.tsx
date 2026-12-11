@@ -9,7 +9,6 @@ import {
   BookOpen,
   FileText,
   GraduationCap,
-  LogOut,
   Menu,
   Search,
 } from "lucide-react";
@@ -51,12 +50,12 @@ export default function GuruKelasPage() {
       setError("");
 
       const url = kelasId
-        ? `/api/guru/siswa?kelasId=${kelasId}`
+        ? `/api/guru/siswa?kelasId=${encodeURIComponent(kelasId)}`
         : "/api/guru/siswa";
 
       const [response, guruResponse] = await Promise.all([
-        fetch(url),
-        fetch("/api/guru/me"),
+        fetch(url, { cache: "no-store" }),
+        fetch("/api/guru/me", { cache: "no-store" }),
       ]);
 
       const data = await response.json();
@@ -128,6 +127,7 @@ export default function GuruKelasPage() {
             : "-translate-x-full lg:translate-x-0"
         }`}
       >
+        {/* LOGO */}
         <div className="px-7 pt-9 pb-8">
           <h1 className="text-xl font-bold italic leading-tight">
             EduLearn
@@ -136,6 +136,7 @@ export default function GuruKelasPage() {
           </h1>
         </div>
 
+        {/* MENU NAVIGASI */}
         <nav className="px-3 space-y-2">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -158,13 +159,13 @@ export default function GuruKelasPage() {
           })}
         </nav>
 
+        {/* LOGOUT */}
         <div className="mt-auto px-5 pb-8">
           <div className="border-t border-white/30 pt-5">
             <button
               onClick={handleLogout}
-              className="flex items-center gap-3 text-sm hover:text-pink-300"
+              className="text-xs font-medium text-white hover:text-pink-300 transition-colors"
             >
-              <LogOut size={16} />
               Logout
             </button>
           </div>
@@ -180,29 +181,30 @@ export default function GuruKelasPage() {
       )}
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 min-w-0 p-5 md:p-8 lg:p-10">
+      <main className="flex-1 min-w-0">
 
         {/* HEADER */}
-        <div className="flex items-center justify-between gap-4 mb-8">
+        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
+
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-2 rounded-lg bg-white shadow"
+              className="lg:hidden p-2 rounded-lg text-[#171044]"
               onClick={() => setSidebarOpen(true)}
             >
               <Menu size={21} />
             </button>
 
             <div>
-              <h2 className="text-2xl font-bold text-[#171044]">
+              <h2 className="text-xl md:text-[21px] font-bold text-[#171044]">
                 Lihat Siswa & Kelas
               </h2>
-              <p className="text-sm text-gray-500">
-                Kelola dan lihat data siswa serta kelas yang Anda ajar.
+              <p className="text-xs md:text-[13px] text-gray-400 mt-1">
+                Informasi kelas dan daftar siswa yang diampu
               </p>
             </div>
           </div>
 
-          {/* PROFIL GURU */}
+          {/* PROFIL GURU - SAMA DENGAN DASHBOARD */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
               {guru?.name?.charAt(0).toUpperCase() || "G"}
@@ -215,150 +217,161 @@ export default function GuruKelasPage() {
               <p className="text-xs text-gray-500">Guru</p>
             </div>
           </div>
-        </div>
+        </header>
 
-        {/* ERROR */}
-        {error && (
-          <div className="mb-5 p-3 rounded-lg bg-red-50 text-red-600 text-sm">
-            {error}
-          </div>
-        )}
+        {/* ISI HALAMAN */}
+        <div className="p-5 md:p-8 lg:p-8">
 
-        {/* DAFTAR KELAS DAN TABEL SISWA */}
-        <div className="grid grid-cols-1 xl:grid-cols-[235px_minmax(0,1fr)] gap-5">
-
-          {/* DAFTAR KELAS */}
-          <section className="bg-white shadow-sm rounded-lg p-4">
-            <h3 className="font-bold text-[#171044] mb-4">
-              Daftar Kelas
-            </h3>
-
-            {loading && kelas.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                Memuat kelas...
-              </p>
-            ) : kelas.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-8">
-                Belum ada kelas yang diampu.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {kelas.map((item) => (
-                  <button
-                    key={item._id}
-                    onClick={() => loadData(item._id)}
-                    className={`w-full text-left p-4 rounded-md border-b transition ${
-                      kelasTerpilih?._id === item._id
-                        ? "bg-[#E9B5E9] border-[#E9B5E9]"
-                        : "bg-[#F5F5F5] border-gray-200 hover:bg-[#F0E8F8]"
-                    }`}
-                  >
-                    <div className="flex justify-between items-center gap-2">
-                      <p className="font-bold text-sm text-[#171044]">
-                        {item.namaKelas}
-                      </p>
-
-                      <span className="text-xs text-gray-600 whitespace-nowrap">
-                        {item.jumlahSiswa} Siswa
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-gray-600 mt-1">
-                      Tingkat {item.tingkat}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* TABEL SISWA */}
-          <section className="bg-white shadow-sm rounded-lg p-4 min-w-0">
-
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <h3 className="font-bold text-[#171044]">
-                  {kelasTerpilih?.namaKelas || "Daftar Siswa"}
-                </h3>
-
-                <p className="text-xs text-gray-500 mt-1">
-                  {siswa.length} siswa terdaftar
-                </p>
-              </div>
-
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                />
-
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari siswa..."
-                  className="border border-gray-200 rounded-md pl-9 pr-3 py-2 text-sm outline-none focus:border-[#3925ED]"
-                />
-              </div>
+          {/* ERROR */}
+          {error && (
+            <div className="mb-5 p-3 rounded-lg bg-red-50 text-red-600 text-sm">
+              {error}
             </div>
+          )}
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-sm">
-                <thead>
-                  <tr className="bg-[#EEEEF2] text-[#171044] text-left">
-                    <th className="p-3">No</th>
-                    <th className="p-3">Nama Siswa</th>
-                    <th className="p-3">NIS</th>
-                    <th className="p-3">Email</th>
-                    <th className="p-3">Status</th>
-                  </tr>
-                </thead>
+          {/* DAFTAR KELAS DAN TABEL SISWA */}
+          <div className="grid grid-cols-1 xl:grid-cols-[235px_minmax(0,1fr)] gap-5">
 
-                <tbody>
-                  {loading ? (
-                    <tr>
-                      <td colSpan={5} className="text-center p-8 text-gray-500">
-                        Memuat data siswa...
-                      </td>
+            {/* DAFTAR KELAS */}
+            <section className="bg-white shadow-sm rounded-lg p-4">
+              <h3 className="font-bold text-[#171044] mb-4">
+                Daftar Kelas
+              </h3>
+
+              {loading && kelas.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  Memuat kelas...
+                </p>
+              ) : kelas.length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-8">
+                  Belum ada kelas yang diampu.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {kelas.map((item) => (
+                    <button
+                      key={item._id}
+                      onClick={() => loadData(item._id)}
+                      className={`w-full text-left p-4 rounded-md border-b transition ${
+                        kelasTerpilih?._id === item._id
+                          ? "bg-[#E9B5E9] border-[#E9B5E9]"
+                          : "bg-[#F5F5F5] border-gray-200 hover:bg-[#F0E8F8]"
+                      }`}
+                    >
+                      <div className="flex justify-between items-center gap-2">
+                        <p className="font-bold text-sm text-[#171044]">
+                          {item.namaKelas}
+                        </p>
+
+                        <span className="text-xs text-gray-600 whitespace-nowrap">
+                          {item.jumlahSiswa} Siswa
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-gray-600 mt-1">
+                        Tingkat {item.tingkat}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* TABEL SISWA */}
+            <section className="bg-white shadow-sm rounded-lg p-4 min-w-0">
+
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <h3 className="font-bold text-[#171044]">
+                    {kelasTerpilih?.namaKelas || "Daftar Siswa"}
+                  </h3>
+
+                  <p className="text-xs text-gray-500 mt-1">
+                    {siswa.length} siswa terdaftar
+                  </p>
+                </div>
+
+                <div className="relative">
+                  <Search
+                    size={16}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Cari siswa..."
+                    className="border border-gray-200 rounded-md pl-9 pr-3 py-2 text-sm outline-none focus:border-[#3925ED]"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px] text-sm">
+                  <thead>
+                    <tr className="bg-[#EEEEF2] text-[#171044] text-left">
+                      <th className="p-3">No</th>
+                      <th className="p-3">Nama Siswa</th>
+                      <th className="p-3">NIS</th>
+                      <th className="p-3">Email</th>
+                      <th className="p-3">Status</th>
                     </tr>
-                  ) : filteredSiswa.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="text-center p-8 text-gray-500">
-                        Belum ada siswa di kelas ini.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredSiswa.map((item, index) => (
-                      <tr
-                        key={item._id}
-                        className="border-b border-gray-100"
-                      >
-                        <td className="p-3">{index + 1}</td>
-                        <td className="p-3 font-medium">{item.nama}</td>
-                        <td className="p-3">{item.nis}</td>
-                        <td className="p-3 text-gray-400">
-                          Belum tersedia
-                        </td>
-                        <td className="p-3">
-                          <span
-                            className={`px-2 py-1 rounded text-xs ${
-                              item.status === "Aktif"
-                                ? "bg-green-100 text-green-700"
-                                : "bg-red-100 text-red-600"
-                            }`}
-                          >
-                            {item.status}
-                          </span>
+                  </thead>
+
+                  <tbody>
+                    {loading ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="text-center p-8 text-gray-500"
+                        >
+                          Memuat data siswa...
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                    ) : filteredSiswa.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="text-center p-8 text-gray-500"
+                        >
+                          Belum ada siswa di kelas ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredSiswa.map((item, index) => (
+                        <tr
+                          key={item._id}
+                          className="border-b border-gray-100"
+                        >
+                          <td className="p-3">{index + 1}</td>
+                          <td className="p-3 font-medium">
+                            {item.nama}
+                          </td>
+                          <td className="p-3">{item.nis}</td>
+                          <td className="p-3 text-gray-400">
+                            Belum tersedia
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`px-2 py-1 rounded text-xs ${
+                                item.status === "Aktif"
+                                  ? "bg-green-100 text-green-700"
+                                  : "bg-red-100 text-red-600"
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </div>
       </main>
     </div>
   );
 }
-

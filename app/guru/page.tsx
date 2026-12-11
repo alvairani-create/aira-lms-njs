@@ -9,7 +9,6 @@ import {
   BookOpen,
   FileText,
   GraduationCap,
-  LogOut,
   CalendarDays,
   Bell,
   Menu,
@@ -158,6 +157,7 @@ export default function GuruDashboard() {
             : "-translate-x-full lg:translate-x-0"
         }`}
       >
+        {/* LOGO */}
         <div className="px-7 pt-9 pb-8">
           <h1 className="text-xl font-bold italic leading-tight">
             EduLearn
@@ -166,6 +166,7 @@ export default function GuruDashboard() {
           </h1>
         </div>
 
+        {/* MENU NAVIGASI */}
         <nav className="px-3 space-y-2">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -187,13 +188,13 @@ export default function GuruDashboard() {
           })}
         </nav>
 
+        {/* LOGOUT - SESUAI DESAIN FIGMA */}
         <div className="mt-auto px-5 pb-8">
           <div className="border-t border-white/30 pt-5">
             <button
               onClick={handleLogout}
-              className="flex items-center gap-3 text-sm hover:text-pink-300"
+              className="text-xs font-medium text-white hover:text-pink-300 transition-colors"
             >
-              <LogOut size={16} />
               Logout
             </button>
           </div>
@@ -229,6 +230,7 @@ export default function GuruDashboard() {
             </div>
           </div>
 
+          {/* PROFIL GURU */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
               {guru.name.charAt(0).toUpperCase()}
@@ -294,6 +296,7 @@ export default function GuruDashboard() {
 
         {/* LOWER CONTENT */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          {/* KELAS YANG DIAMPU */}
           <section className="bg-white rounded-lg shadow-sm overflow-hidden">
             <div className="bg-[#AAB7F8] px-5 py-4 flex items-center gap-2">
               <CalendarDays size={18} />
@@ -333,6 +336,7 @@ export default function GuruDashboard() {
             </div>
           </section>
 
+          {/* PENGUMUMAN TERBARU */}
           <section className="bg-white rounded-lg shadow-sm overflow-hidden">
             <div className="bg-[#AAB7F8] px-5 py-4 flex items-center gap-2">
               <Bell size={18} />

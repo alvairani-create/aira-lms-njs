@@ -38,7 +38,6 @@ export default function ManajemenSiswa() {
 
       setSiswa(data.siswa || []);
       setKelas(data.kelas || []);
-
     } catch (err) {
       setError(err.message || "Gagal mengambil data siswa");
     } finally {
@@ -119,7 +118,6 @@ export default function ManajemenSiswa() {
           ? "Data siswa berhasil diperbarui"
           : "Siswa berhasil ditambahkan"
       );
-
     } catch (err) {
       setMessage(err.message || "Terjadi kesalahan");
     } finally {
@@ -149,7 +147,6 @@ export default function ManajemenSiswa() {
 
       await fetchData();
       setMessage("Siswa berhasil dihapus");
-
     } catch (err) {
       setMessage(err.message || "Gagal menghapus siswa");
     }
@@ -169,9 +166,11 @@ export default function ManajemenSiswa() {
         <nav>
           <a href="/admin/dashboard">Dashboard</a>
           <a href="/admin/kelas">Manajemen Kelas</a>
+
           <a href="/admin/siswa" className="active">
             Manajemen Siswa
           </a>
+
           <a href="/admin/guru">Manajemen Guru</a>
           <a href="/admin/mapel">Manajemen Mapel</a>
           <a href="/admin/kepsek">Manajemen Kepsek</a>
@@ -186,17 +185,22 @@ export default function ManajemenSiswa() {
       {/* KONTEN */}
       <main className="main-content">
 
+        {/* HEADER - MENGIKUTI MANAJEMEN KELAS */}
         <header className="topbar">
           <div>
             <h1>Manajemen Siswa</h1>
-            <p>Kelola semua data siswa yang terdaftar.</p>
+
+            <p>
+              Kelola semua data siswa yang terdaftar.
+            </p>
           </div>
 
           <div className="profile">
             <div className="avatar">A</div>
-            <div>
-              <span>Administrator</span>
-              <small>Administrator</small>
+
+            <div className="profile-info">
+              <p className="profile-name">Administrator</p>
+              <p className="profile-role">Administrator</p>
             </div>
           </div>
         </header>
@@ -205,17 +209,25 @@ export default function ManajemenSiswa() {
         {message && (
           <div className="notice">
             {message}
-            <button onClick={() => setMessage("")}>×</button>
+
+            <button onClick={() => setMessage("")}>
+              ×
+            </button>
           </div>
         )}
 
         {error && (
-          <div className="error-message">{error}</div>
+          <div className="error-message">
+            {error}
+          </div>
         )}
 
         {/* TOMBOL TAMBAH */}
         <div className="toolbar">
-          <button className="add-button" onClick={openAdd}>
+          <button
+            className="add-button"
+            onClick={openAdd}
+          >
             + Tambah Siswa
           </button>
         </div>
@@ -424,29 +436,33 @@ export default function ManajemenSiswa() {
         .admin-layout {
           display: flex;
           min-height: 100vh;
-          background: #fff;
+          background: #f5f5f5;
           color: #111;
           font-family: Arial, sans-serif;
         }
 
+        /* SIDEBAR */
         .sidebar {
-          width: 125px;
-          min-width: 125px;
-          background: #0b0649;
+          width: 140px;
+          min-width: 140px;
+          background: #08003d;
           color: white;
-          padding: 20px 12px;
+          padding: 0 12px;
           display: flex;
           flex-direction: column;
           min-height: 100vh;
         }
 
         .brand {
-          font-size: 12px;
+          height: 80px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 14px;
           font-weight: bold;
           font-style: italic;
           text-align: center;
-          line-height: 17px;
-          margin-bottom: 27px;
+          line-height: 20px;
         }
 
         nav {
@@ -458,7 +474,7 @@ export default function ManajemenSiswa() {
         nav a {
           color: white;
           text-decoration: none;
-          font-size: 9px;
+          font-size: 10px;
           padding: 9px 5px;
           text-align: center;
           white-space: nowrap;
@@ -466,7 +482,7 @@ export default function ManajemenSiswa() {
 
         nav a:hover,
         nav a.active {
-          background: #3922ee;
+          background: #3925ed;
         }
 
         .logout {
@@ -475,58 +491,101 @@ export default function ManajemenSiswa() {
           font-size: 10px;
           border-top: 1px solid #aaa;
           margin-top: auto;
-          padding-top: 18px;
+          padding: 15px 8px 48px;
         }
 
+        /* KONTEN */
         .main-content {
           flex: 1;
           min-width: 0;
-          padding: 25px 24px;
+          padding: 20px 28px;
+          background: white;
         }
 
+        /* HEADER */
         .topbar {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 28px;
+          margin-bottom: 32px;
         }
 
-        h1 {
-          font-size: 18px;
-          margin: 0 0 7px;
-        }
-
-        .topbar p {
-          font-size: 10px;
-          color: #c9c9c9;
+        .topbar h1 {
+          font-size: 20px;
+          font-weight: bold;
+          color: black;
           margin: 0;
         }
 
+        .topbar > div:first-child p {
+          font-size: 10px;
+          margin-top: 4px;
+          color: black;
+        }
+
+        /* PROFIL ADMIN - SAMA DENGAN MANAJEMEN KELAS */
         .profile {
           display: flex;
           align-items: center;
           gap: 8px;
-          font-size: 9px;
-          color: #ddd;
-        }
-
-        .profile small {
-          display: block;
-          margin-top: 3px;
         }
 
         .avatar {
-          width: 25px;
-          height: 25px;
-          background: #b51d0c;
-          color: white;
+          width: 28px;
+          height: 28px;
           border-radius: 50%;
-          display: grid;
-          place-items: center;
+          background: #b41c0b;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
           font-weight: bold;
-          font-size: 12px;
+          font-size: 14px;
+          flex-shrink: 0;
         }
 
+        .profile-info {
+          font-size: 10px;
+          color: black;
+        }
+
+        .profile-name {
+          font-weight: bold;
+          margin: 0;
+        }
+
+        .profile-role {
+          margin: 0;
+        }
+
+        /* PESAN */
+        .notice,
+        .error-message {
+          padding: 11px;
+          font-size: 12px;
+          margin-bottom: 15px;
+          border-radius: 3px;
+        }
+
+        .notice {
+          background: #e5f8e9;
+          color: #176a32;
+          display: flex;
+          justify-content: space-between;
+        }
+
+        .notice button {
+          border: none;
+          background: transparent;
+          cursor: pointer;
+        }
+
+        .error-message {
+          background: #ffe4e4;
+          color: #a00000;
+        }
+
+        /* TOMBOL TAMBAH */
         .toolbar {
           display: flex;
           justify-content: flex-end;
@@ -542,6 +601,7 @@ export default function ManajemenSiswa() {
           cursor: pointer;
         }
 
+        /* TABEL */
         .table-wrapper {
           width: 100%;
           overflow-x: auto;
@@ -619,32 +679,7 @@ export default function ManajemenSiswa() {
           color: #555;
         }
 
-        .notice,
-        .error-message {
-          padding: 11px;
-          font-size: 12px;
-          margin-bottom: 15px;
-          border-radius: 3px;
-        }
-
-        .notice {
-          background: #e5f8e9;
-          color: #176a32;
-          display: flex;
-          justify-content: space-between;
-        }
-
-        .notice button {
-          border: none;
-          background: transparent;
-          cursor: pointer;
-        }
-
-        .error-message {
-          background: #ffe4e4;
-          color: #a00000;
-        }
-
+        /* MODAL */
         .modal-overlay {
           position: fixed;
           inset: 0;
@@ -736,11 +771,12 @@ export default function ManajemenSiswa() {
           cursor: not-allowed;
         }
 
+        /* RESPONSIVE */
         @media (max-width: 650px) {
           .sidebar {
             width: 105px;
             min-width: 105px;
-            padding: 15px 6px;
+            padding: 0 6px;
           }
 
           .main-content {
@@ -749,14 +785,24 @@ export default function ManajemenSiswa() {
 
           .topbar {
             align-items: flex-start;
+            gap: 10px;
+          }
+
+          .topbar h1 {
+            font-size: 20px;
           }
 
           .profile {
-            display: none;
+            gap: 5px;
           }
 
-          .add-button {
-            align-self: flex-end;
+          .avatar {
+            width: 28px;
+            height: 28px;
+          }
+
+          .profile-info {
+            font-size: 9px;
           }
         }
       `}</style>
