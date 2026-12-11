@@ -5,31 +5,40 @@ import { createGuruToken } from "@/lib/guru-session";
 import User from "@/models/user";
 import bcrypt from "bcryptjs";
 
-const GURU_JASMINE_ID = "6abe8f1d4198343607f8c0bd";
+export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
     await connectDB();
 
-    const { email, password } = await request.json();
+    const body = await request.json();
 
-    if (!email || !password) {
+    // Bisa menerima username maupun email
+    const identifier = String(
+      body.username || body.email || ""
+    ).trim().toLowerCase();
+
+    const password = String(body.password || "");
+
+    if (!identifier || !password) {
       return NextResponse.json(
-        { message: "Email dan password wajib diisi" },
+        { message: "Username dan password wajib diisi" },
         { status: 400 }
       );
     }
 
-    // Hanya akun Guru Jasmine yang diperbolehkan login
+    // Cari akun Guru berdasarkan username atau email
     const user = await User.findOne({
-      _id: GURU_JASMINE_ID,
-      email: email.trim().toLowerCase(),
       role: "GURU",
+      $or: [
+        { username: identifier },
+        { email: identifier },
+      ],
     });
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return NextResponse.json(
-        { message: "Email atau password salah" },
+        { message: "Username atau password salah" },
         { status: 401 }
       );
     }
@@ -41,6 +50,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // Buat session Guru
     const token = createGuruToken(user._id.toString());
 
     const response = NextResponse.json({
@@ -48,6 +58,7 @@ export async function POST(request: Request) {
       user: {
         id: user._id,
         name: user.name,
+        username: user.username,
         email: user.email,
         role: user.role,
       },

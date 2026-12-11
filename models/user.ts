@@ -1,8 +1,10 @@
 
 import mongoose, { Schema, Document } from "mongoose";
+import Mapel from "./mapel";
 
 export interface IUser extends Document {
   name: string;
+  username?: string;
   email: string;
   password: string;
   role: "ADMIN" | "GURU" | "MURID" | "WAKAKURI" | "KEPSEK";
@@ -16,6 +18,14 @@ const UserSchema = new Schema<IUser>(
     name: {
       type: String,
       required: true,
+      trim: true,
+    },
+
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
       trim: true,
     },
 
@@ -53,7 +63,7 @@ const UserSchema = new Schema<IUser>(
 
     mapel: {
       type: Schema.Types.ObjectId,
-      ref: "Mapel",
+      ref: Mapel.modelName,
     },
 
     status: {

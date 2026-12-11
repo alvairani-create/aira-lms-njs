@@ -16,13 +16,31 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      const parseResponse = async (response: Response) => {
+        const text = await response.text();
+
+        if (!text) {
+          throw new Error(
+            `Server mengirim response kosong (HTTP ${response.status})`
+          );
+        }
+
+        try {
+          return JSON.parse(text);
+        } catch {
+          throw new Error(
+            `Server tidak mengirim JSON yang valid (HTTP ${response.status})`
+          );
+        }
+      };
+
       let response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
 
-      let data = await response.json();
+      let data = await parseResponse(response);
 
       // Jika bukan akun Admin, coba login Guru
       if (!response.ok && response.status === 401) {
@@ -32,12 +50,16 @@ export default function LoginPage() {
           body: JSON.stringify({ email, password }),
         });
 
-        data = await response.json();
+        data = await parseResponse(response);
       }
 
       if (!response.ok) {
         alert(data.message || "Login gagal");
         return;
+      }
+
+      if (!data.user || !data.user.role) {
+        throw new Error("Data akun dari server tidak lengkap");
       }
 
       alert(`Login berhasil! Selamat datang ${data.user.name}`);
@@ -58,8 +80,13 @@ export default function LoginPage() {
         alert("Role akun tidak dikenali");
       }
     } catch (error) {
-      console.error(error);
-      alert("Terjadi kesalahan saat login");
+      console.error("LOGIN ERROR:", error);
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Terjadi kesalahan saat login"
+      );
     } finally {
       setLoading(false);
     }

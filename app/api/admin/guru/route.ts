@@ -20,7 +20,9 @@ async function checkAdmin() {
   return !!(token && verifyAdminToken(token));
 }
 
+// ========================================
 // GET DATA GURU DAN MAPEL
+// ========================================
 export async function GET() {
   try {
     if (!(await checkAdmin())) {
@@ -50,6 +52,7 @@ export async function GET() {
       guru,
       mapel,
     });
+
   } catch (error) {
     console.error("GET Guru Error:", error);
 
@@ -60,7 +63,9 @@ export async function GET() {
   }
 }
 
-// TAMBAH GURU
+// ========================================
+// TAMBAH AKUN GURU
+// ========================================
 export async function POST(request: Request) {
   try {
     if (!(await checkAdmin())) {
@@ -76,18 +81,45 @@ export async function POST(request: Request) {
 
     const nip = String(body.nip || "").trim();
     const nama = String(body.nama || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
+    const username = String(body.username || "")
+      .trim()
+      .toLowerCase();
+
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
+
     const password = String(body.password || "");
     const mapelId = String(body.mapel || "").trim();
     const status = body.status || "Aktif";
 
-    if (!nip || !nama || !email || !password || !mapelId) {
+    // VALIDASI DATA
+    if (
+      !nip ||
+      !nama ||
+      !username ||
+      !email ||
+      !password ||
+      !mapelId
+    ) {
       return NextResponse.json(
         { message: "Semua data wajib diisi" },
         { status: 400 }
       );
     }
 
+    // VALIDASI USERNAME
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+      return NextResponse.json(
+        {
+          message:
+            "Username harus 3-30 karakter dan hanya boleh menggunakan huruf kecil, angka, titik, garis bawah, atau tanda minus",
+        },
+        { status: 400 }
+      );
+    }
+
+    // VALIDASI EMAIL
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { message: "Format email tidak valid" },
@@ -95,6 +127,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // VALIDASI PASSWORD
     if (password.length < 6) {
       return NextResponse.json(
         { message: "Password minimal 6 karakter" },
@@ -102,6 +135,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // VALIDASI STATUS
     if (!["Aktif", "Nonaktif"].includes(status)) {
       return NextResponse.json(
         { message: "Status tidak valid" },
@@ -109,6 +143,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // VALIDASI ID MAPEL
     if (!mongoose.Types.ObjectId.isValid(mapelId)) {
       return NextResponse.json(
         { message: "ID mata pelajaran tidak valid" },
@@ -116,16 +151,29 @@ export async function POST(request: Request) {
       );
     }
 
-    const [nipExists, emailExists, selectedMapel] =
-      await Promise.all([
-        User.findOne({ nip }),
-        User.findOne({ email }),
-        Mapel.findById(mapelId),
-      ]);
+    // CEK DATA DUPLIKAT DAN MAPEL
+    const [
+      nipExists,
+      usernameExists,
+      emailExists,
+      selectedMapel,
+    ] = await Promise.all([
+      User.findOne({ nip }),
+      User.findOne({ username }),
+      User.findOne({ email }),
+      Mapel.findById(mapelId),
+    ]);
 
     if (nipExists) {
       return NextResponse.json(
         { message: "NIP sudah digunakan" },
+        { status: 409 }
+      );
+    }
+
+    if (usernameExists) {
+      return NextResponse.json(
+        { message: "Username sudah digunakan" },
         { status: 409 }
       );
     }
@@ -139,16 +187,22 @@ export async function POST(request: Request) {
 
     if (!selectedMapel || selectedMapel.status !== "Aktif") {
       return NextResponse.json(
-        { message: "Mata pelajaran tidak ditemukan atau nonaktif" },
+        {
+          message:
+            "Mata pelajaran tidak ditemukan atau nonaktif",
+        },
         { status: 400 }
       );
     }
 
+    // HASH PASSWORD
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // SIMPAN AKUN GURU KE MONGODB
     const newGuru = await User.create({
       nip,
       name: nama,
+      username,
       email,
       password: hashedPassword,
       role: "GURU",
@@ -156,13 +210,14 @@ export async function POST(request: Request) {
       status,
     });
 
-    // CATAT AKTIVITAS TAMBAH GURU
+    // CATAT AKTIVITAS ADMIN
     await Aktivitas.create({
       nama: "Manajemen Guru",
       tindakan: "Tambah",
-      deskripsi: `Admin menambahkan guru ${nama} dengan mata pelajaran ${selectedMapel.namaMapel}.`,
+      deskripsi: `Admin menambahkan guru ${nama} dengan username ${username} dan mata pelajaran ${selectedMapel.namaMapel}.`,
     });
 
+    // AMBIL DATA GURU TANPA PASSWORD
     const guru = await User.findById(newGuru._id)
       .select("-password")
       .populate("mapel", "kodeMapel namaMapel")
@@ -170,11 +225,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: "Guru berhasil ditambahkan",
+        message: "Akun Guru berhasil dibuat",
         guru,
       },
       { status: 201 }
     );
+
   } catch (error) {
     console.error("POST Guru Error:", error);
 
@@ -192,13 +248,16 @@ export async function POST(request: Request) {
       error.code === 11000
     ) {
       return NextResponse.json(
-        { message: "NIP atau email sudah digunakan" },
+        {
+          message:
+            "NIP, username, atau email sudah digunakan",
+        },
         { status: 409 }
       );
     }
 
     return NextResponse.json(
-      { message: "Gagal menambahkan guru" },
+      { message: "Gagal menambahkan akun Guru" },
       { status: 500 }
     );
   }

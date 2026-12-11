@@ -17,6 +17,7 @@ export default function ManajemenGuru() {
   const initialForm = {
     nip: "",
     nama: "",
+    username: "",
     mapel: "",
     email: "",
     password: "",
@@ -53,7 +54,6 @@ export default function ManajemenGuru() {
 
       setGuru(result.guru || []);
       setMapel(result.mapel || []);
-
     } catch (err) {
       setError(err.message || "Gagal mengambil data guru");
     } finally {
@@ -79,6 +79,7 @@ export default function ManajemenGuru() {
     setForm({
       nip: item.nip || "",
       nama: item.name || "",
+      username: item.username || "",
       mapel: item.mapel?._id || "",
       email: item.email || "",
       password: "",
@@ -127,9 +128,8 @@ export default function ManajemenGuru() {
       closeModal();
 
       await loadData();
-
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Gagal menyimpan data");
     } finally {
       setSaving(false);
     }
@@ -159,9 +159,8 @@ export default function ManajemenGuru() {
 
       setSuccess(result.message);
       await loadData();
-
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Gagal menghapus guru");
     }
   }
 
@@ -260,13 +259,14 @@ export default function ManajemenGuru() {
         {/* TABEL GURU */}
         <div className="w-full overflow-x-auto">
 
-          <table className="w-full min-w-[750px] border-collapse text-center">
+          <table className="w-full min-w-[850px] border-collapse text-center">
 
             <thead>
               <tr className="bg-[#dfaee8] text-black text-xs">
                 <th className="py-4 px-2">No</th>
                 <th className="py-4 px-2">NIP</th>
                 <th className="py-4 px-2">Nama</th>
+                <th className="py-4 px-2">Username</th>
                 <th className="py-4 px-2">Mapel</th>
                 <th className="py-4 px-2">Email</th>
                 <th className="py-4 px-2">Status</th>
@@ -278,19 +278,13 @@ export default function ManajemenGuru() {
 
               {loading ? (
                 <tr>
-                  <td
-                    colSpan="7"
-                    className="bg-[#e7c2ed] py-8 text-xs"
-                  >
+                  <td colSpan="8" className="bg-[#e7c2ed] py-8 text-xs">
                     Memuat data guru...
                   </td>
                 </tr>
               ) : guru.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan="7"
-                    className="bg-[#e7c2ed] py-8 text-xs"
-                  >
+                  <td colSpan="8" className="bg-[#e7c2ed] py-8 text-xs">
                     Belum ada data guru.
                   </td>
                 </tr>
@@ -310,6 +304,10 @@ export default function ManajemenGuru() {
 
                     <td className="py-4 px-2">
                       {item.name}
+                    </td>
+
+                    <td className="py-4 px-2">
+                      {item.username || "-"}
                     </td>
 
                     <td className="py-4 px-2">
@@ -386,6 +384,7 @@ export default function ManajemenGuru() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
 
+              {/* NIP */}
               <div>
                 <label className="block text-xs font-semibold mb-2">
                   NIP
@@ -403,6 +402,7 @@ export default function ManajemenGuru() {
                 />
               </div>
 
+              {/* NAMA */}
               <div>
                 <label className="block text-xs font-semibold mb-2">
                   Nama Guru
@@ -420,6 +420,35 @@ export default function ManajemenGuru() {
                 />
               </div>
 
+              {/* USERNAME */}
+              <div>
+                <label className="block text-xs font-semibold mb-2">
+                  Username Login
+                </label>
+
+                <input
+                  type="text"
+                  value={form.username}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      username: e.target.value.toLowerCase(),
+                    })
+                  }
+                  required
+                  minLength={3}
+                  maxLength={30}
+                  pattern="[a-z0-9._-]+"
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                  placeholder="Contoh: jasmine"
+                />
+
+                <p className="text-[10px] text-gray-500 mt-1">
+                  Gunakan 3-30 karakter: huruf kecil, angka, titik, garis bawah, atau tanda minus.
+                </p>
+              </div>
+
+              {/* MAPEL */}
               <div>
                 <label className="block text-xs font-semibold mb-2">
                   Mata Pelajaran
@@ -449,6 +478,7 @@ export default function ManajemenGuru() {
                 )}
               </div>
 
+              {/* EMAIL */}
               <div>
                 <label className="block text-xs font-semibold mb-2">
                   Email
@@ -466,6 +496,7 @@ export default function ManajemenGuru() {
                 />
               </div>
 
+              {/* PASSWORD */}
               <div>
                 <label className="block text-xs font-semibold mb-2">
                   Password {editId && "(Kosongkan jika tidak diubah)"}
@@ -478,12 +509,13 @@ export default function ManajemenGuru() {
                     setForm({ ...form, password: e.target.value })
                   }
                   required={!editId}
-                  minLength={6}
+                  minLength={editId ? undefined : 6}
                   className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                   placeholder="Masukkan password"
                 />
               </div>
 
+              {/* STATUS */}
               <div>
                 <label className="block text-xs font-semibold mb-2">
                   Status
@@ -501,6 +533,7 @@ export default function ManajemenGuru() {
                 </select>
               </div>
 
+              {/* BUTTON */}
               <div className="flex justify-end gap-3 pt-3">
 
                 <button

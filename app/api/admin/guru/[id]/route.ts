@@ -49,14 +49,25 @@ export async function PUT(
 
     const nip = String(body.nip || "").trim();
     const nama = String(body.nama || "").trim();
+    const username = String(body.username || "").trim().toLowerCase();
     const email = String(body.email || "").trim().toLowerCase();
     const mapelId = String(body.mapel || "").trim();
     const status = body.status;
     const password = String(body.password || "");
 
-    if (!nip || !nama || !email || !mapelId) {
+    if (!nip || !nama || !username || !email || !mapelId) {
       return NextResponse.json(
         { message: "Data guru wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+      return NextResponse.json(
+        {
+          message:
+            "Username harus 3-30 karakter dan hanya boleh menggunakan huruf kecil, angka, titik, garis bawah, atau strip.",
+        },
         { status: 400 }
       );
     }
@@ -101,16 +112,28 @@ export async function PUT(
       );
     }
 
-    const [nipExists, emailExists, selectedMapel] =
-      await Promise.all([
-        User.findOne({ nip, _id: { $ne: id } }),
-        User.findOne({ email, _id: { $ne: id } }),
-        Mapel.findById(mapelId),
-      ]);
+    const [
+      nipExists,
+      usernameExists,
+      emailExists,
+      selectedMapel,
+    ] = await Promise.all([
+      User.findOne({ nip, _id: { $ne: id } }),
+      User.findOne({ username, _id: { $ne: id } }),
+      User.findOne({ email, _id: { $ne: id } }),
+      Mapel.findById(mapelId),
+    ]);
 
     if (nipExists) {
       return NextResponse.json(
         { message: "NIP sudah digunakan guru lain" },
+        { status: 409 }
+      );
+    }
+
+    if (usernameExists) {
+      return NextResponse.json(
+        { message: "Username sudah digunakan akun lain" },
         { status: 409 }
       );
     }
@@ -124,17 +147,23 @@ export async function PUT(
 
     if (!selectedMapel || selectedMapel.status !== "Aktif") {
       return NextResponse.json(
-        { message: "Mata pelajaran tidak ditemukan atau nonaktif" },
+        {
+          message:
+            "Mata pelajaran tidak ditemukan atau nonaktif",
+        },
         { status: 400 }
       );
     }
 
+    // PERBARUI DATA GURU
     guru.nip = nip;
     guru.name = nama;
+    guru.username = username;
     guru.email = email;
     guru.mapel = selectedMapel._id;
     guru.status = status as "Aktif" | "Nonaktif";
 
+    // Password hanya diperbarui jika diisi
     if (password) {
       guru.password = await bcrypt.hash(password, 10);
     }
@@ -216,7 +245,6 @@ export async function DELETE(
       );
     }
 
-    // SIMPAN NAMA SEBELUM DATA DIHAPUS
     const namaGuru = guru.name;
 
     await User.findByIdAndDelete(id);
