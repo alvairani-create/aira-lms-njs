@@ -54,7 +54,7 @@ type Materi = {
   judul: string;
   kategori: string;
   deskripsi?: string;
-  kelas: Kelas | string;
+  kelas: (Kelas | string)[];
   guru?: Guru | string;
   lampiran: Lampiran;
   createdAt: string;
@@ -107,9 +107,9 @@ export default function UploadMateriPage() {
         kelasResponse,
         materiResponse,
       ] = await Promise.all([
-        fetch("/api/guru/me"),
-        fetch("/api/admin/kelas"),
-        fetch("/api/guru/materi"),
+       fetch("/api/guru/me"),
+fetch("/api/guru/kelas"),
+fetch("/api/guru/materi"),
       ]);
 
       const guruData = await guruResponse.json();
@@ -218,10 +218,11 @@ export default function UploadMateriPage() {
   }
 
   function handleEdit(item: Materi) {
-    const kelasId =
-      typeof item.kelas === "string"
-        ? item.kelas
-        : item.kelas?._id || "";
+    const kelasId = Array.isArray(item.kelas)
+      ? typeof item.kelas[0] === "string"
+        ? item.kelas[0]
+        : item.kelas[0]?._id || ""
+      : "";
 
     setForm({
       judul: item.judul,
@@ -376,6 +377,19 @@ export default function UploadMateriPage() {
     if (category === "Presentasi") return Presentation;
     if (category === "Modul") return FileIcon;
     return FileUp;
+  }
+
+  function getNamaKelas(item: Materi) {
+    if (!Array.isArray(item.kelas)) return "-";
+
+    return item.kelas
+      .map((kelasItem) =>
+        typeof kelasItem === "string"
+          ? ""
+          : kelasItem?.namaKelas || ""
+      )
+      .filter(Boolean)
+      .join(", ") || "-";
   }
 
   if (loading) {
@@ -574,11 +588,7 @@ export default function UploadMateriPage() {
                   ) : (
                     materi.map((item) => {
                       const Icon = getCategoryIcon(item.kategori);
-
-                      const namaKelas =
-                        typeof item.kelas === "string"
-                          ? "-"
-                          : item.kelas?.namaKelas || "-";
+                      const namaKelas = getNamaKelas(item);
 
                       return (
                         <tr

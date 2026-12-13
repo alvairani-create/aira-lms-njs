@@ -16,141 +16,137 @@ export async function GET(request: Request) {
   try {
     await connectDB();
 
-    // 1. Periksa session Guru
+    // CEK SESSION GURU
     const cookieStore = await cookies();
     const token = cookieStore.get("guru_session")?.value;
 
     if (!token) {
       return NextResponse.json(
-        { message: "Silakan login sebagai Guru" },
+        { message: "Sesi Guru tidak ditemukan. Silakan login kembali." },
         { status: 401 }
       );
     }
 
     const session = verifyGuruToken(token);
 
-    if (!session || !mongoose.Types.ObjectId.isValid(session.id)) {
+    if (
+      !session ||
+      !session.id ||
+      !mongoose.Types.ObjectId.isValid(session.id)
+    ) {
       return NextResponse.json(
-        { message: "Session Guru tidak valid" },
+        { message: "Sesi Guru tidak valid. Silakan login kembali." },
         { status: 401 }
       );
     }
 
-    // 2. Ambil akun Guru
+    // AMBIL DATA GURU
     const guru = await User.findOne({
       _id: session.id,
       role: "GURU",
       status: "Aktif",
-    }).select("_id name");
+    }).select("_id name email");
 
     if (!guru) {
       return NextResponse.json(
-        { message: "Akun Guru tidak ditemukan atau nonaktif" },
-        { status: 403 }
+        { message: "Data Guru tidak ditemukan atau akun tidak aktif." },
+        { status: 404 }
       );
     }
 
-    // 3. Ambil kelas yang diampu Guru
+    // AMBIL KELAS YANG DIWALI GURU
     const dataKelas = await Kelas.find({
       waliKelas: guru._id,
       status: "Aktif",
     })
-      .select("namaKelas tingkat status")
+      .select("_id namaKelas tingkat status")
       .sort({ namaKelas: 1 })
       .lean();
 
-    // 4. Cari siswa berdasarkan beberapa kemungkinan
-    // format penyimpanan field kelas di MongoDB.
+    // AMBIL SISWA DARI SETIAP KELAS
     const kelasDenganSiswa = await Promise.all(
       dataKelas.map(async (item) => {
-        const idKelas = String(item._id);
+        const kelasId = new mongoose.Types.ObjectId(
+          String(item._id)
+        );
 
-        const kemungkinanKelas = [
-          idKelas,
-          new mongoose.Types.ObjectId(idKelas),
-          item.namaKelas,
-        ];
-
-        const siswa = await Siswa.collection
+        // MENDUKUNG KELAS BERUPA OBJECTID MAUPUN STRING
+        const semuaSiswa = await Siswa.collection
           .find({
-            kelas: { $in: kemungkinanKelas },
+            $or: [
+              { kelas: kelasId },
+              { kelas: String(item._id) },
+            ],
           })
           .sort({ nama: 1 })
           .toArray();
 
+        const siswaAktif = semuaSiswa.filter(
+          (siswa) => siswa.status === "Aktif"
+        );
+
         return {
-          ...item,
-          jumlahSiswa: siswa.length,
-          daftarSiswa: siswa,
+          _id: String(item._id),
+          namaKelas: item.namaKelas,
+          tingkat: item.tingkat,
+          status: item.status,
+          jumlahSiswa: siswaAktif.length,
+
+          daftarSiswa: siswaAktif.map((siswa) => ({
+            _id: String(siswa._id),
+            nis: siswa.nis || "",
+            nama: siswa.nama || "",
+            kelas: String(siswa.kelas),
+            jenisKelamin: siswa.jenisKelamin || "",
+            status: siswa.status || "",
+          })),
         };
       })
     );
 
-    // 5. Hitung jumlah seluruh siswa dari kelas yang diampu
-    const totalSiswa = kelasDenganSiswa.reduce(
-      (total, item) => total + item.jumlahSiswa,
-      0
-    );
-
-    // 6. Tentukan kelas yang dipilih
+    // PILIH KELAS
     const { searchParams } = new URL(request.url);
     const kelasId = searchParams.get("kelasId");
 
     let kelasTerpilih = kelasDenganSiswa[0] || null;
 
     if (kelasId) {
-      if (!mongoose.Types.ObjectId.isValid(kelasId)) {
-        return NextResponse.json(
-          { message: "ID kelas tidak valid" },
-          { status: 400 }
-        );
-      }
+      const kelasDitemukan = kelasDenganSiswa.find(
+        (item) => item._id === kelasId
+      );
 
-      kelasTerpilih =
-        kelasDenganSiswa.find(
-          (item) => String(item._id) === kelasId
-        ) || null;
-
-      if (!kelasTerpilih) {
-        return NextResponse.json(
-          { message: "Kamu tidak memiliki akses ke kelas ini" },
-          { status: 403 }
-        );
+      if (kelasDitemukan) {
+        kelasTerpilih = kelasDitemukan;
       }
     }
 
-    // 7. Data siswa untuk kelas terpilih
-    const siswa = kelasTerpilih
-      ? kelasTerpilih.daftarSiswa
-      : [];
+    // DATA SISWA KELAS TERPILIH
+    const siswa = kelasTerpilih?.daftarSiswa || [];
 
-    // Hilangkan daftarSiswa dari data ringkasan kelas
-    const kelas = kelasDenganSiswa.map(
-      ({ daftarSiswa, ...item }) => item
+    const totalSiswa = kelasDenganSiswa.reduce(
+      (total, item) => total + item.jumlahSiswa,
+      0
     );
 
-    // 8. Kirim hasil
     return NextResponse.json({
-      message: "Data siswa Guru berhasil diambil",
+      message: "Data siswa dan kelas berhasil diambil.",
       guru: guru.name,
-      kelas,
-      kelasTerpilih: kelasTerpilih
-        ? {
-            _id: kelasTerpilih._id,
-            namaKelas: kelasTerpilih.namaKelas,
-            tingkat: kelasTerpilih.tingkat,
-            status: kelasTerpilih.status,
-            jumlahSiswa: kelasTerpilih.jumlahSiswa,
-          }
-        : null,
+      kelas: kelasDenganSiswa,
+      kelasTerpilih,
       totalSiswa,
       siswa,
     });
   } catch (error) {
-    console.error("GET Guru Siswa Error:", error);
+    console.error("GET GURU SISWA ERROR:", error);
 
     return NextResponse.json(
-      { message: "Gagal mengambil data siswa Guru" },
+      {
+        message: "Terjadi kesalahan saat mengambil data siswa dan kelas.",
+        error:
+          error instanceof Error
+            ? error.message
+            : "Kesalahan tidak diketahui.",
+      },
       { status: 500 }
     );
   }

@@ -1,7 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import {
+  Menu,
+  X,
+  LayoutDashboard,
+  School,
+  Users,
+  GraduationCap,
+  BookOpen,
+  UserRound,
+  BookMarked,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 
 export default function ManajemenSiswa() {
   const [siswa, setSiswa] = useState([]);
@@ -26,17 +38,31 @@ export default function ManajemenSiswa() {
 
   const [form, setForm] = useState(initialForm);
 
+  const menu = [
+    { name: "Dashboard", link: "/admin", icon: LayoutDashboard },
+    { name: "Manajemen Kelas", link: "/admin/kelas", icon: School },
+    { name: "Manajemen Siswa", link: "/admin/siswa", icon: GraduationCap },
+    { name: "Manajemen Guru", link: "/admin/guru", icon: Users },
+    { name: "Manajemen Mapel", link: "/admin/mapel", icon: BookOpen },
+    { name: "Manajemen Kepsek", link: "/admin/kepsek", icon: UserRound },
+    { name: "Manajemen Kurikulum", link: "/admin/kurikulum", icon: BookMarked },
+  ];
+
   // AMBIL DATA DARI MONGODB
   async function fetchData() {
     try {
       setLoading(true);
       setError("");
 
-      const response = await fetch("/api/admin/siswa");
+      const response = await fetch("/api/admin/siswa", {
+        credentials: "include",
+        cache: "no-store",
+      });
+
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message);
+        throw new Error(data.message || "Gagal mengambil data siswa");
       }
 
       setSiswa(data.siswa || []);
@@ -56,6 +82,8 @@ export default function ManajemenSiswa() {
   function openAdd() {
     setEditing(null);
     setForm(initialForm);
+    setMessage("");
+    setError("");
     setModal(true);
   }
 
@@ -73,7 +101,18 @@ export default function ManajemenSiswa() {
       password: "",
     });
 
+    setMessage("");
+    setError("");
     setModal(true);
+  }
+
+  function closeModal() {
+    if (saving) return;
+
+    setModal(false);
+    setForm(initialForm);
+    setEditing(null);
+    setError("");
   }
 
   // INPUT FORM
@@ -101,6 +140,7 @@ export default function ManajemenSiswa() {
 
       const response = await fetch(url, {
         method: editing ? "PUT" : "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
@@ -113,8 +153,10 @@ export default function ManajemenSiswa() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message);
+        throw new Error(data.message || "Gagal menyimpan data siswa");
       }
+
+      const isEditing = Boolean(editing);
 
       setModal(false);
       setForm(initialForm);
@@ -123,12 +165,12 @@ export default function ManajemenSiswa() {
       await fetchData();
 
       setMessage(
-        editing
+        isEditing
           ? "Data siswa dan akun berhasil diperbarui"
           : "Siswa dan akun login berhasil ditambahkan"
       );
     } catch (err) {
-      setMessage(err.message || "Terjadi kesalahan");
+      setError(err.message || "Terjadi kesalahan");
     } finally {
       setSaving(false);
     }
@@ -143,351 +185,515 @@ export default function ManajemenSiswa() {
     if (!yakin) return;
 
     try {
+      setMessage("");
+      setError("");
+
       const response = await fetch(`/api/admin/siswa/${id}`, {
         method: "DELETE",
+        credentials: "include",
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message);
+        throw new Error(data.message || "Gagal menghapus siswa");
       }
 
       await fetchData();
       setMessage("Siswa dan akun login berhasil dihapus");
     } catch (err) {
-      setMessage(err.message || "Gagal menghapus siswa");
+      setError(err.message || "Gagal menghapus siswa");
     }
   }
 
   return (
-    <div className="admin-layout">
-      {/* OVERLAY SIDEBAR MOBILE */}
-      {sidebarOpen && (
-        <div
-          className="sidebar-overlay"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* SIDEBAR */}
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-        <div className="brand">
-          EduLearn
-          <br />
-          Platform
-
-          <button
-            type="button"
-            className="sidebar-close"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <X size={18} />
-          </button>
+    <div className="min-h-screen bg-[#F7F7FC] flex">
+      {/* SIDEBAR DESKTOP */}
+      <aside className="hidden lg:flex w-[210px] h-screen sticky top-0 bg-[#08003D] text-white flex-col shrink-0">
+        <div className="px-7 pt-9 pb-8">
+          <h2 className="font-bold italic text-xl leading-6">
+            EduLearn
+            <br />
+            Platform
+          </h2>
         </div>
 
-        <nav>
-          <a href="/admin/dashboard" onClick={() => setSidebarOpen(false)}>
-            Dashboard
-          </a>
-
-          <a href="/admin/kelas" onClick={() => setSidebarOpen(false)}>
-            Manajemen Kelas
-          </a>
-
-          <a
-            href="/admin/siswa"
-            className="active"
-            onClick={() => setSidebarOpen(false)}
-          >
-            Manajemen Siswa
-          </a>
-
-          <a href="/admin/guru" onClick={() => setSidebarOpen(false)}>
-            Manajemen Guru
-          </a>
-
-          <a href="/admin/mapel" onClick={() => setSidebarOpen(false)}>
-            Manajemen Mapel
-          </a>
-
-          <a href="/admin/kepsek" onClick={() => setSidebarOpen(false)}>
-            Manajemen Kepsek
-          </a>
-
-          <a href="/admin/kurikulum" onClick={() => setSidebarOpen(false)}>
-            Manajemen Kurikulum
-          </a>
+        <nav className="px-3 flex-1 space-y-1">
+          {menu.map(({ name, link, icon: Icon }) => (
+            <a
+              key={link}
+              href={link}
+              className={`flex items-center gap-3 px-3 py-3 rounded-md text-xs transition ${
+                link === "/admin/siswa"
+                  ? "bg-[#3925ED] text-white"
+                  : "text-white/80 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Icon size={17} />
+              <span>{name}</span>
+            </a>
+          ))}
         </nav>
 
-        <a href="/api/admin/logout" className="logout">
-          Logout
-        </a>
+        <div className="px-5 pb-8">
+          <div className="border-t border-white/20 pt-4">
+            <a
+              href="/login"
+              className="block px-3 py-3 rounded-md text-xs text-white/80 hover:bg-white/10 hover:text-white transition"
+            >
+              Logout
+            </a>
+          </div>
+        </div>
       </aside>
 
-      {/* KONTEN */}
-      <div className="main-content">
+      {/* SIDEBAR MOBILE */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setSidebarOpen(false)}
+          />
+
+          <aside className="relative w-[250px] h-full bg-[#08003D] text-white flex flex-col">
+            <div className="px-7 pt-9 pb-8 flex items-center justify-between">
+              <h2 className="font-bold italic text-xl leading-6">
+                EduLearn
+                <br />
+                Platform
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                className="p-2 hover:bg-white/10 rounded-lg"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <nav className="px-3 flex-1 space-y-1">
+              {menu.map(({ name, link, icon: Icon }) => (
+                <a
+                  key={link}
+                  href={link}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center gap-3 px-3 py-3 rounded-md text-xs transition ${
+                    link === "/admin/siswa"
+                      ? "bg-[#3925ED] text-white"
+                      : "text-white/80 hover:bg-white/10"
+                  }`}
+                >
+                  <Icon size={17} />
+                  <span>{name}</span>
+                </a>
+              ))}
+            </nav>
+
+            <div className="px-5 pb-8">
+              <div className="border-t border-white/20 pt-4">
+                <a
+                  href="/login"
+                  className="block px-3 py-3 rounded-md text-xs text-white/80 hover:bg-white/10 hover:text-white transition"
+                >
+                  Logout
+                </a>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* MAIN CONTENT */}
+      <div className="flex-1 min-w-0">
         {/* HEADER */}
-        <header className="topbar">
-          <div className="header-left">
+        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 lg:px-10 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              className="menu-button"
               onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-[#171044] hover:bg-gray-100"
             >
               <Menu size={21} />
             </button>
 
             <div>
-              <h1>Manajemen Siswa</h1>
-              <p>Kelola semua data siswa yang terdaftar.</p>
+              <h2 className="text-xl md:text-2xl font-bold text-[#171044]">
+                Manajemen Siswa
+              </h2>
+
+              <p className="text-xs md:text-sm text-gray-500 mt-1">
+                Kelola semua data siswa yang terdaftar.
+              </p>
             </div>
           </div>
 
           {/* PROFIL ADMIN */}
-          <div className="profile">
-            <div className="avatar">A</div>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
+              A
+            </div>
 
-            <div className="profile-info">
-              <p className="profile-name">Administrator</p>
-              <p className="profile-role">Admin</p>
+            <div className="hidden sm:block">
+              <p className="text-sm font-bold text-[#171044]">
+                Administrator
+              </p>
+              <p className="text-xs text-gray-500">Admin</p>
             </div>
           </div>
         </header>
 
-        <main className="page-content">
-          {/* PESAN */}
+        <main className="bg-[#F7F7FC] p-5 md:p-8 lg:p-10">
+          {/* NOTIFIKASI */}
           {message && (
-            <div className="notice">
-              {message}
-              <button onClick={() => setMessage("")}>×</button>
+            <div className="bg-green-50 border border-green-100 text-green-700 p-3 text-sm mb-5 rounded-lg flex items-center justify-between">
+              <span>{message}</span>
+              <button
+                type="button"
+                onClick={() => setMessage("")}
+                className="text-lg"
+              >
+                ×
+              </button>
             </div>
           )}
 
-          {error && <div className="error-message">{error}</div>}
+          {error && (
+            <div className="bg-red-50 border border-red-100 text-red-700 p-3 text-sm mb-5 rounded-lg">
+              {error}
+            </div>
+          )}
 
           {/* TOMBOL TAMBAH */}
-          <div className="toolbar">
-            <button className="add-button" onClick={openAdd}>
+          <div className="flex justify-end mb-5">
+            <button
+              type="button"
+              onClick={openAdd}
+              className="bg-[#3925ED] hover:bg-[#2717C9] text-white text-sm px-5 py-2.5 rounded-lg transition"
+            >
               + Tambah Siswa
             </button>
           </div>
 
           {/* TABEL SISWA */}
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>No</th>
-                  <th>NIS</th>
-                  <th>Nama</th>
-                  <th>Username</th>
-                  <th>Kelas</th>
-                  <th>Jenis Kelamin</th>
-                  <th>Status</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-5 py-5 border-b border-gray-100">
+              <h3 className="text-base font-bold text-[#171044]">
+                Data Siswa
+              </h3>
 
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="8" className="empty">
-                      Memuat data siswa...
-                    </td>
+              <p className="text-xs text-gray-500 mt-1">
+                Daftar seluruh siswa yang terdaftar di Edulearn.
+              </p>
+            </div>
+
+            <div className="w-full overflow-x-auto">
+              <table className="w-full min-w-[900px] border-collapse text-left">
+                <thead>
+                  <tr className="bg-[#F5F1FA] text-[#171044] text-xs">
+                    <th className="py-4 px-5 font-semibold text-center">No</th>
+                    <th className="py-4 px-4 font-semibold">NIS</th>
+                    <th className="py-4 px-4 font-semibold">Nama</th>
+                    <th className="py-4 px-4 font-semibold">Username</th>
+                    <th className="py-4 px-4 font-semibold">Kelas</th>
+                    <th className="py-4 px-4 font-semibold">Jenis Kelamin</th>
+                    <th className="py-4 px-4 font-semibold text-center">Status</th>
+                    <th className="py-4 px-4 font-semibold text-center">Aksi</th>
                   </tr>
-                ) : error ? (
-                  <tr>
-                    <td colSpan="8" className="empty">
-                      Data gagal dimuat.
-                    </td>
-                  </tr>
-                ) : siswa.length === 0 ? (
-                  <tr>
-                    <td colSpan="8" className="empty">
-                      Belum ada data siswa.
-                    </td>
-                  </tr>
-                ) : (
-                  siswa.map((item, index) => (
-                    <tr key={item._id}>
-                      <td>{index + 1}</td>
-                      <td>{item.nis}</td>
-                      <td>{item.nama}</td>
-                      <td>{item.username || "-"}</td>
-                      <td>{item.kelas || "-"}</td>
-                      <td>{item.jenisKelamin}</td>
+                </thead>
 
-                      <td>
-                        <span
-                          className={
-                            item.status === "Aktif"
-                              ? "status-active"
-                              : "status-inactive"
-                          }
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-
-                      <td>
-                        <div className="actions">
-                          <button
-                            className="edit-button"
-                            title="Edit"
-                            onClick={() => openEdit(item)}
-                          >
-                            ✎
-                          </button>
-
-                          <button
-                            className="delete-button"
-                            title="Hapus"
-                            onClick={() => handleDelete(item._id)}
-                          >
-                            ▤
-                          </button>
-                        </div>
+                <tbody className="text-sm text-gray-700">
+                  {loading ? (
+                    <tr>
+                      <td
+                        colSpan="8"
+                        className="py-10 text-center text-gray-500"
+                      >
+                        Memuat data siswa...
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : siswa.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan="8"
+                        className="py-10 text-center text-gray-500"
+                      >
+                        Belum ada data siswa.
+                      </td>
+                    </tr>
+                  ) : (
+                    siswa.map((item, index) => (
+                      <tr
+                        key={item._id}
+                        className="border-b border-gray-100 hover:bg-[#FAF9FD] transition"
+                      >
+                        <td className="py-4 px-5 text-center">
+                          {index + 1}
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {item.nis || "-"}
+                        </td>
+
+                        <td className="py-4 px-4 font-medium text-[#171044]">
+                          {item.nama}
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {item.username || "-"}
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {item.kelas || "-"}
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {item.jenisKelamin || "-"}
+                        </td>
+
+                        <td className="py-4 px-4 text-center">
+                          <span
+                            className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                              item.status === "Aktif"
+                                ? "bg-green-50 text-green-700"
+                                : "bg-red-50 text-red-600"
+                            }`}
+                          >
+                            {item.status || "Aktif"}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          <div className="flex justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(item)}
+                              title="Edit siswa"
+                              className="p-2 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition"
+                            >
+                              <Pencil size={15} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(item._id)}
+                              title="Hapus siswa"
+                              className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {/* MODAL TAMBAH / EDIT */}
           {modal && (
             <div
-              className="modal-overlay"
-              onClick={() => !saving && setModal(false)}
+              className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4"
+              onClick={closeModal}
             >
               <div
-                className="modal-box"
+                className="bg-white w-full max-w-[480px] max-h-[90vh] overflow-y-auto rounded-xl shadow-xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="modal-header">
-                  <h2>{editing ? "Edit Data Siswa" : "Tambah Siswa"}</h2>
+                <div className="flex justify-between items-center px-6 py-5 border-b border-gray-100">
+                  <div>
+                    <h2 className="font-bold text-lg text-[#171044]">
+                      {editing ? "Edit Data Siswa" : "Tambah Siswa"}
+                    </h2>
+
+                    <p className="text-xs text-gray-500 mt-1">
+                      Lengkapi informasi data siswa.
+                    </p>
+                  </div>
 
                   <button
-                    onClick={() => setModal(false)}
+                    type="button"
+                    onClick={closeModal}
                     disabled={saving}
+                    className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition"
                   >
-                    ×
+                    <X size={20} />
                   </button>
                 </div>
 
-                <form onSubmit={handleSubmit}>
-                  <label>NIS</label>
-                  <input
-                    name="nis"
-                    value={form.nis}
-                    onChange={handleChange}
-                    placeholder="Masukkan NIS"
-                    required
-                  />
+                <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                  {error && (
+                    <div className="bg-red-50 border border-red-100 text-red-700 p-3 text-xs rounded-lg">
+                      {error}
+                    </div>
+                  )}
 
-                  <label>Nama Siswa</label>
-                  <input
-                    name="nama"
-                    value={form.nama}
-                    onChange={handleChange}
-                    placeholder="Masukkan nama siswa"
-                    required
-                  />
+                  {/* NIS */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      NIS
+                    </label>
 
-                  <label>Kelas</label>
-                  <select
-                    name="kelas"
-                    value={form.kelas}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">Pilih Kelas</option>
+                    <input
+                      type="text"
+                      name="nis"
+                      value={form.nis}
+                      onChange={handleChange}
+                      placeholder="Masukkan NIS"
+                      required
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
+                    />
+                  </div>
 
-                    {kelas.map((item) => (
-                      <option key={item._id} value={item.namaKelas}>
-                        {item.namaKelas}
-                      </option>
-                    ))}
-                  </select>
+                  {/* NAMA */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Nama Siswa
+                    </label>
 
-                  <label>Jenis Kelamin</label>
-                  <select
-                    name="jenisKelamin"
-                    value={form.jenisKelamin}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">Pilih Jenis Kelamin</option>
-                    <option value="Laki-laki">Laki-laki</option>
-                    <option value="Perempuan">Perempuan</option>
-                  </select>
+                    <input
+                      type="text"
+                      name="nama"
+                      value={form.nama}
+                      onChange={handleChange}
+                      placeholder="Masukkan nama siswa"
+                      required
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
+                    />
+                  </div>
 
-                  <label>Status</label>
-                  <select
-                    name="status"
-                    value={form.status}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="Aktif">Aktif</option>
-                    <option value="Nonaktif">Nonaktif</option>
-                  </select>
+                  {/* KELAS */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Kelas
+                    </label>
+
+                    <select
+                      name="kelas"
+                      value={form.kelas}
+                      onChange={handleChange}
+                      required
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10 bg-white"
+                    >
+                      <option value="">Pilih Kelas</option>
+
+                      {kelas.map((item) => (
+                        <option key={item._id} value={item.namaKelas}>
+                          {item.namaKelas}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* JENIS KELAMIN */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Jenis Kelamin
+                    </label>
+
+                    <select
+                      name="jenisKelamin"
+                      value={form.jenisKelamin}
+                      onChange={handleChange}
+                      required
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10 bg-white"
+                    >
+                      <option value="">Pilih Jenis Kelamin</option>
+                      <option value="Laki-laki">Laki-laki</option>
+                      <option value="Perempuan">Perempuan</option>
+                    </select>
+                  </div>
+
+                  {/* STATUS */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Status
+                    </label>
+
+                    <select
+                      name="status"
+                      value={form.status}
+                      onChange={handleChange}
+                      required
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10 bg-white"
+                    >
+                      <option value="Aktif">Aktif</option>
+                      <option value="Nonaktif">Nonaktif</option>
+                    </select>
+                  </div>
 
                   {/* AKUN LOGIN SISWA */}
-                  <div className="account-divider">
-                    <span>Akun Login Siswa</span>
+                  <div className="flex items-center gap-3 pt-3">
+                    <span className="text-sm font-semibold text-[#3925ED] whitespace-nowrap">
+                      Akun Login Siswa
+                    </span>
+
+                    <div className="h-px bg-gray-200 flex-1" />
                   </div>
 
-                  <label>Username</label>
-                  <input
-                    type="text"
-                    name="username"
-                    value={form.username}
-                    onChange={handleChange}
-                    placeholder="Buat username siswa"
-                    autoComplete="off"
-                    required
-                  />
+                  {/* USERNAME */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Username
+                    </label>
 
-                  <label>
-                    Password {editing ? "(Opsional)" : ""}
-                  </label>
-                  <input
-                    type="password"
-                    name="password"
-                    value={form.password}
-                    onChange={handleChange}
-                    placeholder={
-                      editing
-                        ? "Kosongkan jika tidak ingin mengganti password"
-                        : "Buat password untuk akun siswa"
-                    }
-                    autoComplete="new-password"
-                    required={!editing}
-                  />
-
-                  <div className="password-info">
-                    {editing
-                      ? "Isi password hanya jika ingin mengganti password siswa."
-                      : "Username dan password ini akan digunakan siswa untuk login."}
+                    <input
+                      type="text"
+                      name="username"
+                      value={form.username}
+                      onChange={handleChange}
+                      placeholder="Buat username siswa"
+                      autoComplete="off"
+                      required
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
+                    />
                   </div>
 
-                  <div className="modal-actions">
+                  {/* PASSWORD */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Password {editing ? "(Opsional)" : ""}
+                    </label>
+
+                    <input
+                      type="password"
+                      name="password"
+                      value={form.password}
+                      onChange={handleChange}
+                      placeholder={
+                        editing
+                          ? "Kosongkan jika tidak ingin mengganti password"
+                          : "Buat password untuk akun siswa"
+                      }
+                      autoComplete="new-password"
+                      required={!editing}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
+                    />
+
+                    <p className="text-xs text-gray-500 mt-2">
+                      {editing
+                        ? "Isi password hanya jika ingin mengganti password siswa."
+                        : "Username dan password ini akan digunakan siswa untuk login."}
+                    </p>
+                  </div>
+
+                  {/* BUTTON */}
+                  <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
                     <button
                       type="button"
-                      className="cancel-button"
-                      onClick={() => setModal(false)}
+                      onClick={closeModal}
                       disabled={saving}
+                      className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2.5 rounded-lg text-sm transition"
                     >
                       Batal
                     </button>
 
                     <button
                       type="submit"
-                      className="save-button"
-                      disabled={saving}
+                      disabled={saving || kelas.length === 0}
+                      className="bg-[#3925ED] hover:bg-[#2717C9] text-white px-5 py-2.5 rounded-lg text-sm transition disabled:opacity-50"
                     >
                       {saving
                         ? "Menyimpan..."
@@ -502,492 +708,6 @@ export default function ManajemenSiswa() {
           )}
         </main>
       </div>
-
-      <style jsx>{`
-        * {
-          box-sizing: border-box;
-        }
-
-        .admin-layout {
-          display: flex;
-          min-height: 100vh;
-          background: #f5f5f5;
-          color: #111;
-          font-family: Arial, sans-serif;
-        }
-
-        .sidebar {
-          width: 140px;
-          min-width: 140px;
-          background: #08003d;
-          color: white;
-          padding: 0 12px;
-          display: flex;
-          flex-direction: column;
-          min-height: 100vh;
-          flex-shrink: 0;
-        }
-
-        .brand {
-          height: 80px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 14px;
-          font-weight: bold;
-          font-style: italic;
-          text-align: center;
-          line-height: 20px;
-          position: relative;
-        }
-
-        .sidebar-close {
-          display: none;
-        }
-
-        nav {
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-        }
-
-        nav a {
-          color: white;
-          text-decoration: none;
-          font-size: 10px;
-          padding: 9px 5px;
-          text-align: center;
-          white-space: nowrap;
-        }
-
-        nav a:hover,
-        nav a.active {
-          background: #3925ed;
-        }
-
-        .logout {
-          color: white;
-          text-decoration: none;
-          font-size: 10px;
-          border-top: 1px solid #aaa;
-          margin-top: auto;
-          padding: 15px 8px 48px;
-        }
-
-        .sidebar-overlay {
-          display: none;
-        }
-
-        .main-content {
-          flex: 1;
-          min-width: 0;
-          background: white;
-        }
-
-        .topbar {
-          min-height: 90px;
-          background: white;
-          border-bottom: 1px solid #f3f4f6;
-          padding: 0 20px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-        }
-
-        .header-left {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          min-width: 0;
-        }
-
-        .menu-button {
-          display: none;
-          padding: 8px;
-          border: none;
-          border-radius: 8px;
-          background: transparent;
-          color: #171044;
-          cursor: pointer;
-        }
-
-        .topbar h1 {
-          font-size: 24px;
-          font-weight: bold;
-          color: #171044;
-          margin: 0;
-        }
-
-        .header-left > div > p {
-          font-size: 13px;
-          margin-top: 4px;
-          color: #9ca3af;
-        }
-
-        .profile {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex-shrink: 0;
-        }
-
-        .avatar {
-          width: 40px;
-          height: 40px;
-          border-radius: 50%;
-          background: #e9b9e9;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #3925ed;
-          font-weight: bold;
-          font-size: 16px;
-          flex-shrink: 0;
-        }
-
-        .profile-info {
-          font-size: 12px;
-          color: #171044;
-        }
-
-        .profile-name {
-          font-size: 14px;
-          font-weight: bold;
-          margin: 0;
-        }
-
-        .profile-role {
-          font-size: 12px;
-          color: #6b7280;
-          margin-top: 3px;
-        }
-
-        .page-content {
-          padding: 20px 28px;
-        }
-
-        .notice,
-        .error-message {
-          padding: 11px;
-          font-size: 12px;
-          margin-bottom: 15px;
-          border-radius: 3px;
-        }
-
-        .notice {
-          background: #e5f8e9;
-          color: #176a32;
-          display: flex;
-          justify-content: space-between;
-        }
-
-        .notice button {
-          border: none;
-          background: transparent;
-          cursor: pointer;
-        }
-
-        .error-message {
-          background: #ffe4e4;
-          color: #a00000;
-        }
-
-        .toolbar {
-          display: flex;
-          justify-content: flex-end;
-          margin-bottom: 15px;
-        }
-
-        .add-button {
-          background: #3820ed;
-          color: white;
-          border: none;
-          padding: 10px 17px;
-          font-size: 10px;
-          cursor: pointer;
-        }
-
-        .table-wrapper {
-          width: 100%;
-          overflow-x: auto;
-        }
-
-        table {
-          width: 100%;
-          min-width: 650px;
-          border-collapse: collapse;
-          text-align: center;
-        }
-
-        thead {
-          background: #dfafe9;
-        }
-
-        th {
-          padding: 13px 8px;
-          font-size: 11px;
-          font-weight: bold;
-        }
-
-        tbody {
-          background: #e5bce9;
-        }
-
-        td {
-          padding: 13px 8px;
-          font-size: 9px;
-          border-bottom: 1px solid #b99bbd;
-        }
-
-        .status-active,
-        .status-inactive {
-          display: inline-block;
-          padding: 4px 7px;
-          font-size: 9px;
-        }
-
-        .status-active {
-          background: #a6f0c1;
-          color: #168341;
-        }
-
-        .status-inactive {
-          background: #ffb4b4;
-          color: #b32121;
-        }
-
-        .actions {
-          display: flex;
-          justify-content: center;
-          gap: 8px;
-        }
-
-        .actions button {
-          width: 21px;
-          height: 21px;
-          border: none;
-          background: white;
-          cursor: pointer;
-          font-size: 13px;
-        }
-
-        .edit-button {
-          color: #111;
-        }
-
-        .delete-button {
-          color: #777;
-        }
-
-        .empty {
-          padding: 30px;
-          color: #555;
-        }
-
-        .modal-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(0, 0, 0, 0.5);
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          padding: 15px;
-          z-index: 100;
-        }
-
-        .modal-box {
-          background: white;
-          width: 100%;
-          max-width: 430px;
-          max-height: 90vh;
-          overflow-y: auto;
-          border-radius: 6px;
-          padding: 22px;
-        }
-
-        .modal-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 20px;
-        }
-
-        .modal-header h2 {
-          font-size: 17px;
-          margin: 0;
-        }
-
-        .modal-header button {
-          background: none;
-          border: none;
-          font-size: 23px;
-          cursor: pointer;
-        }
-
-        form {
-          display: flex;
-          flex-direction: column;
-          gap: 9px;
-        }
-
-        form label {
-          font-size: 11px;
-          font-weight: bold;
-          margin-top: 5px;
-        }
-
-        form input,
-        form select {
-          padding: 11px;
-          border: 1px solid #ddd;
-          border-radius: 3px;
-          font-size: 12px;
-          background: white;
-          color: #222;
-          width: 100%;
-        }
-
-        .account-divider {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          margin-top: 13px;
-          margin-bottom: 3px;
-          color: #3925ed;
-          font-size: 12px;
-          font-weight: bold;
-        }
-
-        .account-divider::after {
-          content: "";
-          flex: 1;
-          height: 1px;
-          background: #ddd;
-        }
-
-        .password-info {
-          font-size: 10px;
-          color: #777;
-          line-height: 1.5;
-          margin-top: -3px;
-        }
-
-        .modal-actions {
-          display: flex;
-          justify-content: flex-end;
-          gap: 9px;
-          margin-top: 15px;
-        }
-
-        .modal-actions button {
-          padding: 10px 14px;
-          border: none;
-          cursor: pointer;
-          font-size: 11px;
-        }
-
-        .cancel-button {
-          background: #eee;
-          color: #333;
-        }
-
-        .save-button {
-          background: #3820ed;
-          color: white;
-        }
-
-        button:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        @media (max-width: 1023px) {
-          .sidebar {
-            position: fixed;
-            inset: 0 auto 0 0;
-            z-index: 50;
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-          }
-
-          .sidebar.sidebar-open {
-            transform: translateX(0);
-          }
-
-          .sidebar-close {
-            display: block;
-            position: absolute;
-            right: 5px;
-            top: 8px;
-            padding: 4px;
-            color: white;
-            background: transparent;
-            border: none;
-            cursor: pointer;
-          }
-
-          .sidebar-overlay {
-            display: block;
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.4);
-            z-index: 40;
-          }
-
-          .menu-button {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-        }
-
-        @media (max-width: 650px) {
-          .topbar {
-            padding: 0 14px;
-            gap: 8px;
-          }
-
-          .topbar h1 {
-            font-size: 20px;
-          }
-
-          .header-left > div > p {
-            font-size: 11px;
-          }
-
-          .profile {
-            gap: 7px;
-          }
-
-          .avatar {
-            width: 36px;
-            height: 36px;
-          }
-
-          .profile-name {
-            font-size: 12px;
-          }
-
-          .profile-role {
-            font-size: 10px;
-          }
-
-          .page-content {
-            padding: 18px 12px;
-          }
-        }
-
-        @media (max-width: 420px) {
-          .profile-info {
-            display: none;
-          }
-
-          .topbar h1 {
-            font-size: 18px;
-          }
-        }
-      `}</style>
     </div>
   );
 }

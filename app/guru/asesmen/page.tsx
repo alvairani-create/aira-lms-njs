@@ -93,6 +93,10 @@ const ALLOWED_TYPES = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "image/jpeg",
   "image/png",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ];
 
 export default function AsesmenGuruPage() {
@@ -214,31 +218,42 @@ export default function AsesmenGuruPage() {
   }
 
   function handlePilihFile(file: File | null) {
-    setError("");
+  setError("");
 
-    if (!file) {
-      setFileLampiran(null);
-      return;
-    }
-
-    const extension = file.name.split(".").pop()?.toLowerCase();
-    const allowedExtensions = ["pdf", "doc", "docx", "jpg", "jpeg", "png"];
-
-    if (
-      !ALLOWED_TYPES.includes(file.type) &&
-      !allowedExtensions.includes(extension || "")
-    ) {
-      setError("Format file harus PDF, Word, JPG, atau PNG.");
-      return;
-    }
-
-    if (file.size > MAX_SIZE) {
-      setError("Ukuran file maksimal 10 MB.");
-      return;
-    }
-
-    setFileLampiran(file);
+  if (!file) {
+    setFileLampiran(null);
+    return;
   }
+
+  const extension = file.name.split(".").pop()?.toLowerCase();
+
+  const allowedExtensions = [
+    "pdf",
+    "doc",
+    "docx",
+    "jpg",
+    "jpeg",
+    "png",
+    "ppt",
+    "pptx",
+    "xls",
+    "xlsx",
+  ];
+
+  if (!allowedExtensions.includes(extension || "")) {
+    setError(
+      "Format file tidak didukung. Gunakan PDF, Word, JPG, PNG, PowerPoint, atau Excel."
+    );
+    return;
+  }
+
+  if (file.size > MAX_SIZE) {
+    setError("Ukuran file maksimal 10 MB.");
+    return;
+  }
+
+  setFileLampiran(file);
+}
 
   function formatUkuran(bytes: number) {
     if (bytes < 1024) return `${bytes} B`;
@@ -319,6 +334,28 @@ export default function AsesmenGuruPage() {
           : item
       )
     );
+  }
+
+  // STATUS ASESMEN BERDASARKAN DEADLINE
+  function statusAsesmen(item: Asesmen) {
+    const deadline = new Date(item.batasWaktu).getTime();
+
+    if (Number.isFinite(deadline) && Date.now() >= deadline) {
+      return "Tidak Aktif";
+    }
+
+    return item.status;
+  }
+
+  // STATUS TUGAS BERDASARKAN DEADLINE
+  function statusTugas(item: Tugas) {
+    const deadline = new Date(item.batasPengumpulan).getTime();
+
+    if (Number.isFinite(deadline) && Date.now() >= deadline) {
+      return "Tidak Aktif";
+    }
+
+    return item.status;
   }
 
   // SIMPAN ASESMEN
@@ -661,7 +698,6 @@ export default function AsesmenGuruPage() {
 
       {/* MAIN */}
       <div className="flex-1 min-w-0">
-        {/* HEADER - DISESUAIKAN DENGAN TAMPILAN TUGAS */}
         <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -1074,23 +1110,25 @@ export default function AsesmenGuruPage() {
                         <p className="text-sm font-semibold text-[#171044]">
                           Pilih file untuk diunggah
                         </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          PDF, DOC, DOCX, JPG, PNG
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          Maksimal 10 MB
-                        </p>
+                       <p className="text-xs text-gray-400 mt-1">
+  PDF, DOC, DOCX, JPG, JPEG, PNG, PPT, PPTX, XLS, XLSX
+</p>
+
+<p className="text-xs text-gray-400 mt-1">
+  Maksimal 10 MB
+</p>
+                    
                       </div>
 
                       <input
-                        type="file"
-                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                        className="hidden"
-                        onChange={(e) => {
-                          handlePilihFile(e.target.files?.[0] || null);
-                          e.target.value = "";
-                        }}
-                      />
+  type="file"
+  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.ppt,.pptx,.xls,.xlsx"
+  className="hidden"
+  onChange={(e) => {
+    handlePilihFile(e.target.files?.[0] || null);
+    e.target.value = "";
+  }}
+/>
                     </label>
                   ) : (
                     <div className="flex items-center gap-3 rounded-xl border border-[#E5E1FF] bg-[#F7F6FF] p-4">
@@ -1136,7 +1174,7 @@ export default function AsesmenGuruPage() {
             </div>
           )}
 
-          {/* DETAIL ASESMEN: INFORMASI DAN DAFTAR SOAL SAJA */}
+          {/* DETAIL ASESMEN */}
           {mode === "DETAIL" && (
             <div>
               <button
@@ -1259,7 +1297,7 @@ export default function AsesmenGuruPage() {
             </div>
           )}
 
-          {/* DETAIL TUGAS: INFORMASI TUGAS SAJA */}
+          {/* DETAIL TUGAS */}
           {mode === "DETAIL_TUGAS" && (
             <div>
               <button
@@ -1293,12 +1331,12 @@ export default function AsesmenGuruPage() {
 
                     <span
                       className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                        detailTugas.status === "AKTIF"
+                        statusTugas(detailTugas) === "AKTIF"
                           ? "bg-green-50 text-green-700"
                           : "bg-gray-100 text-gray-500"
                       }`}
                     >
-                      {detailTugas.status}
+                      {statusTugas(detailTugas)}
                     </span>
                   </div>
 
@@ -1351,7 +1389,6 @@ export default function AsesmenGuruPage() {
           {/* DAFTAR UTAMA */}
           {mode === "LIST" && (
             <div className="space-y-7">
-              {/* JUDUL HALAMAN */}
               <div>
                 <h3 className="text-base font-bold text-[#171044]">
                   Kelola Asesmen & Tugas
@@ -1361,7 +1398,7 @@ export default function AsesmenGuruPage() {
                 </p>
               </div>
 
-              {/* 1. STATISTIK */}
+              {/* STATISTIK */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="rounded-xl bg-white border border-gray-100 p-5 shadow-sm">
                   <div className="flex items-center justify-between">
@@ -1392,7 +1429,7 @@ export default function AsesmenGuruPage() {
                 </div>
               </div>
 
-              {/* 2. AKSI */}
+              {/* AKSI */}
               <div>
                 <h3 className="text-sm font-bold text-[#171044] mb-4">
                   Kelola Pembelajaran
@@ -1455,7 +1492,7 @@ export default function AsesmenGuruPage() {
                 </div>
               </div>
 
-              {/* 3. DAFTAR ASESMEN DAN TUGAS */}
+              {/* DAFTAR ASESMEN DAN TUGAS */}
               <div>
                 <h3 className="text-sm font-bold text-[#171044] mb-4">
                   Daftar Asesmen & Tugas
@@ -1499,89 +1536,100 @@ export default function AsesmenGuruPage() {
                         </div>
                       ) : (
                         <div className="space-y-4">
-                          {asesmen.map((item) => (
-                            <div
-                              key={item._id}
-                              className="rounded-xl border border-gray-100 p-4"
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <h4 className="font-bold text-sm text-[#171044]">
-                                    {item.judul}
-                                  </h4>
-                                  <p className="text-xs text-gray-400 mt-1">
-                                    {item.kelas?.tingkat} {item.kelas?.namaKelas}
-                                  </p>
+                          {asesmen.map((item) => {
+                            const status = statusAsesmen(item);
+                            const aktif = status === "AKTIF";
+
+                            return (
+                              <div
+                                key={item._id}
+                                className="rounded-xl border border-gray-100 p-4"
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h4 className="font-bold text-sm text-[#171044]">
+                                      {item.judul}
+                                    </h4>
+                                    <p className="text-xs text-gray-400 mt-1">
+                                      {item.kelas?.tingkat} {item.kelas?.namaKelas}
+                                    </p>
+                                  </div>
+
+                                  <span
+                                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${
+                                      aktif
+                                        ? "bg-green-50 text-green-700"
+                                        : "bg-gray-100 text-gray-500"
+                                    }`}
+                                  >
+                                    {status}
+                                  </span>
                                 </div>
 
-                                <span className="shrink-0 rounded-full bg-green-50 px-3 py-1 text-[11px] font-semibold text-green-700">
-                                  {item.status}
-                                </span>
-                              </div>
+                                <p className="text-xs text-gray-500 mt-3 line-clamp-2">
+                                  {item.deskripsi || "Tidak ada deskripsi."}
+                                </p>
 
-                              <p className="text-xs text-gray-500 mt-3 line-clamp-2">
-                                {item.deskripsi || "Tidak ada deskripsi."}
-                              </p>
+                                <div className="grid grid-cols-3 gap-2 mt-4">
+                                  <div className="rounded-lg bg-[#F7F7FC] p-3">
+                                    <p className="text-[11px] text-gray-400">
+                                      Soal
+                                    </p>
+                                    <p className="text-sm font-bold text-[#171044] mt-1">
+                                      {item.soal?.length || 0}
+                                    </p>
+                                  </div>
 
-                              <div className="grid grid-cols-3 gap-2 mt-4">
-                                <div className="rounded-lg bg-[#F7F7FC] p-3">
-                                  <p className="text-[11px] text-gray-400">
-                                    Soal
-                                  </p>
-                                  <p className="text-sm font-bold text-[#171044] mt-1">
-                                    {item.soal?.length || 0}
-                                  </p>
+                                  <div className="rounded-lg bg-[#F7F7FC] p-3">
+                                    <p className="text-[11px] text-gray-400">
+                                      Durasi
+                                    </p>
+                                    <p className="text-sm font-bold text-[#171044] mt-1">
+                                      {item.durasi} menit
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded-lg bg-[#F7F7FC] p-3">
+                                    <p className="text-[11px] text-gray-400">
+                                      Peserta
+                                    </p>
+                                    <p className="text-sm font-bold text-[#171044] mt-1">
+                                      {item.pengumpulan?.length || 0}
+                                    </p>
+                                  </div>
                                 </div>
 
-                                <div className="rounded-lg bg-[#F7F7FC] p-3">
-                                  <p className="text-[11px] text-gray-400">
-                                    Durasi
-                                  </p>
-                                  <p className="text-sm font-bold text-[#171044] mt-1">
-                                    {item.durasi} menit
-                                  </p>
+                                <div className="flex items-center gap-2 mt-4 text-xs text-gray-400">
+                                  <CalendarDays size={14} />
+                                  <span>
+                                    Batas: {formatTanggal(item.batasWaktu)}
+                                  </span>
                                 </div>
 
-                                <div className="rounded-lg bg-[#F7F7FC] p-3">
-                                  <p className="text-[11px] text-gray-400">
-                                    Peserta
-                                  </p>
-                                  <p className="text-sm font-bold text-[#171044] mt-1">
-                                    {item.pengumpulan?.length || 0}
-                                  </p>
+                                <div className="flex gap-2 mt-4">
+                                  <button
+                                    onClick={() => bukaDetail(item)}
+                                    disabled={loadingDetail}
+                                    className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-[#3925ED] py-2.5 text-xs font-semibold text-[#3925ED] hover:bg-[#F0EEFF] disabled:opacity-50"
+                                  >
+                                    <Eye size={15} />
+                                    Lihat Detail
+                                  </button>
+
+                                  <button
+                                    onClick={() => hapusAsesmen(item)}
+                                    disabled={deletingAsesmen === item._id}
+                                    className="flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                                  >
+                                    <Trash2 size={15} />
+                                    {deletingAsesmen === item._id
+                                      ? "Menghapus..."
+                                      : "Hapus"}
+                                  </button>
                                 </div>
                               </div>
-
-                              <div className="flex items-center gap-2 mt-4 text-xs text-gray-400">
-                                <CalendarDays size={14} />
-                                <span>
-                                  Batas: {formatTanggal(item.batasWaktu)}
-                                </span>
-                              </div>
-
-                              <div className="flex gap-2 mt-4">
-                                <button
-                                  onClick={() => bukaDetail(item)}
-                                  disabled={loadingDetail}
-                                  className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-[#3925ED] py-2.5 text-xs font-semibold text-[#3925ED] hover:bg-[#F0EEFF] disabled:opacity-50"
-                                >
-                                  <Eye size={15} />
-                                  Lihat Detail
-                                </button>
-
-                                <button
-                                  onClick={() => hapusAsesmen(item)}
-                                  disabled={deletingAsesmen === item._id}
-                                  className="flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
-                                >
-                                  <Trash2 size={15} />
-                                  {deletingAsesmen === item._id
-                                    ? "Menghapus..."
-                                    : "Hapus"}
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </section>
@@ -1618,110 +1666,115 @@ export default function AsesmenGuruPage() {
                         </div>
                       ) : (
                         <div className="space-y-4">
-                          {tugas.map((item) => (
-                            <div
-                              key={item._id}
-                              className="rounded-xl border border-gray-100 p-4"
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                  <h4 className="font-bold text-sm text-[#171044]">
-                                    {item.judul}
-                                  </h4>
-                                  <p className="text-xs text-gray-400 mt-1">
-                                    {item.kelas?.tingkat} {item.kelas?.namaKelas}
-                                  </p>
-                                </div>
+                          {tugas.map((item) => {
+                            const status = statusTugas(item);
+                            const aktif = status === "AKTIF";
 
-                                <span
-                                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${
-                                    item.status === "AKTIF"
-                                      ? "bg-green-50 text-green-700"
-                                      : "bg-gray-100 text-gray-500"
-                                  }`}
-                                >
-                                  {item.status}
-                                </span>
-                              </div>
+                            return (
+                              <div
+                                key={item._id}
+                                className="rounded-xl border border-gray-100 p-4"
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h4 className="font-bold text-sm text-[#171044]">
+                                      {item.judul}
+                                    </h4>
+                                    <p className="text-xs text-gray-400 mt-1">
+                                      {item.kelas?.tingkat} {item.kelas?.namaKelas}
+                                    </p>
+                                  </div>
 
-                              <p className="text-xs text-gray-500 mt-3 line-clamp-2">
-                                {item.deskripsi || "Tidak ada deskripsi."}
-                              </p>
-
-                              <div className="grid grid-cols-3 gap-2 mt-4">
-                                <div className="rounded-lg bg-[#F7F7FC] p-3">
-                                  <p className="text-[11px] text-gray-400">
-                                    Lampiran
-                                  </p>
-                                  <p className="text-sm font-bold text-[#171044] mt-1">
-                                    {item.lampiran?.url ? "Ada" : "Tidak ada"}
-                                  </p>
-                                </div>
-
-                                <div className="rounded-lg bg-[#F7F7FC] p-3">
-                                  <p className="text-[11px] text-gray-400">
-                                    Pengumpulan
-                                  </p>
-                                  <p className="text-sm font-bold text-[#171044] mt-1">
-                                    {item.pengumpulan?.length || 0}
-                                  </p>
-                                </div>
-
-                                <div className="rounded-lg bg-[#F7F7FC] p-3">
-                                  <p className="text-[11px] text-gray-400">
-                                    Kelas
-                                  </p>
-                                  <p className="text-sm font-bold text-[#171044] mt-1 truncate">
-                                    {item.kelas?.namaKelas || "-"}
-                                  </p>
-                                </div>
-                              </div>
-
-                              {item.lampiran?.url && (
-                                <a
-                                  href={item.lampiran.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center gap-2 mt-4 rounded-lg bg-[#F7F6FF] px-3 py-3 text-xs text-[#3925ED] hover:bg-[#F0EEFF]"
-                                >
-                                  <FileText size={16} />
-                                  <span className="flex-1 truncate">
-                                    {item.lampiran.nama}
+                                  <span
+                                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${
+                                      aktif
+                                        ? "bg-green-50 text-green-700"
+                                        : "bg-gray-100 text-gray-500"
+                                    }`}
+                                  >
+                                    {status}
                                   </span>
-                                  <Eye size={15} />
-                                </a>
-                              )}
+                                </div>
 
-                              <div className="flex items-center gap-2 mt-4 text-xs text-gray-400">
-                                <CalendarDays size={14} />
-                                <span>
-                                  Batas: {formatTanggal(item.batasPengumpulan)}
-                                </span>
+                                <p className="text-xs text-gray-500 mt-3 line-clamp-2">
+                                  {item.deskripsi || "Tidak ada deskripsi."}
+                                </p>
+
+                                <div className="grid grid-cols-3 gap-2 mt-4">
+                                  <div className="rounded-lg bg-[#F7F7FC] p-3">
+                                    <p className="text-[11px] text-gray-400">
+                                      Lampiran
+                                    </p>
+                                    <p className="text-sm font-bold text-[#171044] mt-1">
+                                      {item.lampiran?.url ? "Ada" : "Tidak ada"}
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded-lg bg-[#F7F7FC] p-3">
+                                    <p className="text-[11px] text-gray-400">
+                                      Pengumpulan
+                                    </p>
+                                    <p className="text-sm font-bold text-[#171044] mt-1">
+                                      {item.pengumpulan?.length || 0}
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded-lg bg-[#F7F7FC] p-3">
+                                    <p className="text-[11px] text-gray-400">
+                                      Kelas
+                                    </p>
+                                    <p className="text-sm font-bold text-[#171044] mt-1 truncate">
+                                      {item.kelas?.namaKelas || "-"}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {item.lampiran?.url && (
+                                  <a
+                                    href={item.lampiran.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-2 mt-4 rounded-lg bg-[#F7F6FF] px-3 py-3 text-xs text-[#3925ED] hover:bg-[#F0EEFF]"
+                                  >
+                                    <FileText size={16} />
+                                    <span className="flex-1 truncate">
+                                      {item.lampiran.nama}
+                                    </span>
+                                    <Eye size={15} />
+                                  </a>
+                                )}
+
+                                <div className="flex items-center gap-2 mt-4 text-xs text-gray-400">
+                                  <CalendarDays size={14} />
+                                  <span>
+                                    Batas: {formatTanggal(item.batasPengumpulan)}
+                                  </span>
+                                </div>
+
+                                <div className="flex gap-2 mt-4">
+                                  <button
+                                    onClick={() => bukaDetailTugas(item)}
+                                    disabled={loadingDetail}
+                                    className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-[#B34AA5] py-2.5 text-xs font-semibold text-[#B34AA5] hover:bg-[#FCEBFA] disabled:opacity-50"
+                                  >
+                                    <Eye size={15} />
+                                    Lihat Detail
+                                  </button>
+
+                                  <button
+                                    onClick={() => hapusTugas(item)}
+                                    disabled={deletingTugas === item._id}
+                                    className="flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                                  >
+                                    <Trash2 size={15} />
+                                    {deletingTugas === item._id
+                                      ? "Menghapus..."
+                                      : "Hapus"}
+                                  </button>
+                                </div>
                               </div>
-
-                              <div className="flex gap-2 mt-4">
-                                <button
-                                  onClick={() => bukaDetailTugas(item)}
-                                  disabled={loadingDetail}
-                                  className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-[#B34AA5] py-2.5 text-xs font-semibold text-[#B34AA5] hover:bg-[#FCEBFA] disabled:opacity-50"
-                                >
-                                  <Eye size={15} />
-                                  Lihat Detail
-                                </button>
-
-                                <button
-                                  onClick={() => hapusTugas(item)}
-                                  disabled={deletingTugas === item._id}
-                                  className="flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
-                                >
-                                  <Trash2 size={15} />
-                                  {deletingTugas === item._id
-                                    ? "Menghapus..."
-                                    : "Hapus"}
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </section>

@@ -21,6 +21,9 @@ import {
   AlertCircle,
   FileX,
   BookOpenCheck,
+  CheckCircle2,
+  Save,
+  Loader2,
 } from "lucide-react";
 
 type Kelas = {
@@ -47,9 +50,21 @@ type Siswa = {
   _id: string;
   nis: string;
   nama: string;
-  kelas: string;
+  kelas: Kelas | string;
   jenisKelamin?: string;
   status: string;
+};
+
+type UserPengumpulan = {
+  _id: string;
+  name: string;
+  email: string;
+  siswa?: {
+    _id: string;
+    nama: string;
+    nis: string;
+    kelas?: Kelas | null;
+  } | null;
 };
 
 type Jawaban = {
@@ -62,11 +77,7 @@ type Jawaban = {
 
 type PengumpulanAsesmen = {
   _id?: string;
-  siswa: {
-    _id: string;
-    name: string;
-    email: string;
-  } | null;
+  siswa: UserPengumpulan | null;
   jawaban: Jawaban[];
   nilaiAkhir: number | null;
   status: string;
@@ -77,11 +88,7 @@ type PengumpulanAsesmen = {
 
 type PengumpulanTugas = {
   _id?: string;
-  siswa: {
-    _id: string;
-    name: string;
-    email: string;
-  } | null;
+  siswa: UserPengumpulan | null;
   lampiran: Lampiran | null;
   catatan: string;
   status: string;
@@ -133,6 +140,11 @@ type SelectedItem =
 
 type TabType = "SEMUA" | "ASESMEN" | "TUGAS";
 
+type DraftPenilaian = {
+  nilai: string;
+  komentar: string;
+};
+
 export default function TampilanTugasGuruPage() {
   const pathname = usePathname();
 
@@ -148,6 +160,13 @@ export default function TampilanTugasGuruPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [draftPenilaian, setDraftPenilaian] = useState<
+    Record<string, DraftPenilaian>
+  >({});
+
+  const [savingId, setSavingId] = useState("");
 
   useEffect(() => {
     loadData();
@@ -162,7 +181,10 @@ export default function TampilanTugasGuruPage() {
         `/api/guru/tampilan-tugas${
           kelasId ? `?kelasId=${kelasId}` : ""
         }`,
-        { cache: "no-store" }
+        {
+          cache: "no-store",
+          credentials: "include",
+        }
       );
 
       const data = await dataRes.json();
@@ -189,6 +211,7 @@ export default function TampilanTugasGuruPage() {
     try {
       const response = await fetch("/api/guru/me", {
         cache: "no-store",
+        credentials: "include",
       });
 
       if (!response.ok) return;
@@ -208,6 +231,7 @@ export default function TampilanTugasGuruPage() {
     setSelected(item);
     setLoadingDetail(true);
     setError("");
+    setSuccess("");
 
     try {
       const kelasId = item.data.kelas?._id;
@@ -215,7 +239,10 @@ export default function TampilanTugasGuruPage() {
       if (kelasId) {
         const response = await fetch(
           `/api/guru/tampilan-tugas?kelasId=${kelasId}`,
-          { cache: "no-store" }
+          {
+            cache: "no-store",
+            credentials: "include",
+          }
         );
 
         const data = await response.json();
@@ -227,6 +254,22 @@ export default function TampilanTugasGuruPage() {
         }
 
         setSiswa(data.siswa || []);
+
+        const itemTerbaru =
+          item.jenis === "ASESMEN"
+            ? (data.asesmen || []).find(
+                (a: Asesmen) => a._id === item.data._id
+              )
+            : (data.tugas || []).find(
+                (t: Tugas) => t._id === item.data._id
+              );
+
+        if (itemTerbaru) {
+          setSelected({
+            jenis: item.jenis,
+            data: itemTerbaru,
+          } as SelectedItem);
+        }
       } else {
         setSiswa([]);
       }
@@ -234,6 +277,46 @@ export default function TampilanTugasGuruPage() {
       setError(err.message || "Gagal memuat detail.");
     } finally {
       setLoadingDetail(false);
+    }
+  }
+
+  async function refreshDetailAsesmen(asesmenId: string) {
+    const kelasId =
+      selected?.jenis === "ASESMEN"
+        ? selected.data.kelas?._id
+        : undefined;
+
+    const response = await fetch(
+      `/api/guru/tampilan-tugas${
+        kelasId ? `?kelasId=${kelasId}` : ""
+      }`,
+      {
+        cache: "no-store",
+        credentials: "include",
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Gagal memperbarui hasil penilaian."
+      );
+    }
+
+    setAsesmen(data.asesmen || []);
+    setTugas(data.tugas || []);
+    setSiswa(data.siswa || []);
+
+    const asesmenTerbaru = (data.asesmen || []).find(
+      (item: Asesmen) => item._id === asesmenId
+    );
+
+    if (asesmenTerbaru) {
+      setSelected({
+        jenis: "ASESMEN",
+        data: asesmenTerbaru,
+      });
     }
   }
 
@@ -263,14 +346,47 @@ export default function TampilanTugasGuruPage() {
     });
   }
 
+  // STATUS OTOMATIS BERDASARKAN BATAS WAKTU
+  function statusAsesmen(item: Asesmen) {
+    const deadline = new Date(item.batasWaktu).getTime();
+
+    if (
+      Number.isFinite(deadline) &&
+      Date.now() > deadline
+    ) {
+      return "TIDAK_AKTIF";
+    }
+
+    return item.status;
+  }
+
+  function statusTugas(item: Tugas) {
+    const deadline = new Date(item.batasPengumpulan).getTime();
+
+    if (
+      Number.isFinite(deadline) &&
+      Date.now() > deadline
+    ) {
+      return "TIDAK_AKTIF";
+    }
+
+    return item.status;
+  }
+
   function statusLabel(status?: string) {
     switch (status) {
       case "AKTIF":
         return "Aktif";
+      case "TIDAK_AKTIF":
+        return "Tidak Aktif";
       case "SELESAI":
         return "Selesai";
       case "MENGERJAKAN":
         return "Mengerjakan";
+      case "BELUM_DIJADWALKAN":
+        return "Belum dijadwalkan";
+      case "BELUM_DIKUMPULKAN":
+        return "Belum mengumpulkan";
       case "DIKUMPULKAN":
         return "Dikumpulkan";
       case "DINILAI":
@@ -294,6 +410,202 @@ export default function TampilanTugasGuruPage() {
     }
 
     return "bg-gray-100 text-gray-600";
+  }
+
+  function namaSiswa(user: UserPengumpulan | null) {
+    return (
+      user?.siswa?.nama ||
+      user?.name ||
+      "Nama siswa tidak tersedia"
+    );
+  }
+
+  function nisSiswa(user: UserPengumpulan | null) {
+    return user?.siswa?.nis || "-";
+  }
+
+  function statusPengumpulanSiswa(siswaId: string) {
+    if (!selected) return "BELUM_DIKUMPULKAN";
+
+    if (selected.jenis === "ASESMEN") {
+      const hasil = selected.data.pengumpulan?.find(
+        (item) =>
+          String(item.siswa?.siswa?._id || "") ===
+          String(siswaId)
+      );
+
+      return hasil?.status || "BELUM_DIKUMPULKAN";
+    }
+
+    const hasil = selected.data.pengumpulan?.find(
+      (item) =>
+        String(item.siswa?.siswa?._id || "") ===
+        String(siswaId)
+    );
+
+    return hasil?.status || "BELUM_DIKUMPULKAN";
+  }
+
+  function getDraftKey(siswaId: string, soalId: string) {
+    return `${siswaId}_${soalId}`;
+  }
+
+  function getDraft(
+    hasil: PengumpulanAsesmen,
+    soal: Soal
+  ): DraftPenilaian {
+    const siswaId = hasil.siswa?._id || "";
+    const key = getDraftKey(siswaId, soal._id);
+
+    if (draftPenilaian[key]) {
+      return draftPenilaian[key];
+    }
+
+    const jawaban = hasil.jawaban?.find(
+      (item) => String(item.soalId) === String(soal._id)
+    );
+
+    return {
+      nilai:
+        jawaban?.nilai !== null &&
+        jawaban?.nilai !== undefined
+          ? String(jawaban.nilai)
+          : "",
+      komentar: jawaban?.komentar || "",
+    };
+  }
+
+  function ubahDraft(
+    siswaId: string,
+    soalId: string,
+    field: "nilai" | "komentar",
+    value: string
+  ) {
+    const key = getDraftKey(siswaId, soalId);
+
+    setDraftPenilaian((prev) => ({
+      ...prev,
+      [key]: {
+        ...(prev[key] || {
+          nilai: "",
+          komentar: "",
+        }),
+        [field]: value,
+      },
+    }));
+  }
+
+  async function simpanPenilaian(hasil: PengumpulanAsesmen) {
+    if (selected?.jenis !== "ASESMEN") return;
+
+    const asesmenData = selected.data;
+
+    // ID ini adalah ID akun User siswa, bukan ID dokumen Siswa.
+    const siswaId = hasil.siswa?._id;
+
+    if (!siswaId) {
+      setError("ID akun siswa tidak ditemukan.");
+      return;
+    }
+
+    const soalEsai = asesmenData.soal.filter(
+      (soal) => soal.tipe === "ESAI"
+    );
+
+    if (soalEsai.length === 0) {
+      setError("Asesmen ini tidak memiliki soal esai.");
+      return;
+    }
+
+    const jawabanPenilaian = [];
+
+    for (const soal of soalEsai) {
+      const jawabanSiswa = hasil.jawaban?.find(
+        (item) => String(item.soalId) === String(soal._id)
+      );
+
+      if (!jawabanSiswa) {
+        setError(
+          `Jawaban untuk soal esai "${soal.pertanyaan}" tidak ditemukan.`
+        );
+        return;
+      }
+
+      const draft = getDraft(hasil, soal);
+
+      if (draft.nilai.trim() === "") {
+        setError(
+          `Nilai untuk soal esai nomor ${
+            asesmenData.soal.findIndex(
+              (item) => item._id === soal._id
+            ) + 1
+          } belum diisi.`
+        );
+        return;
+      }
+
+      const nilai = Number(draft.nilai);
+
+      if (
+        !Number.isFinite(nilai) ||
+        nilai < 0 ||
+        nilai > soal.poin
+      ) {
+        setError(
+          `Nilai soal harus antara 0 sampai ${soal.poin}.`
+        );
+        return;
+      }
+
+      jawabanPenilaian.push({
+        soalId: soal._id,
+        nilai,
+        komentar: draft.komentar,
+      });
+    }
+
+    const loadingKey = siswaId;
+
+    try {
+      setSavingId(loadingKey);
+      setError("");
+      setSuccess("");
+
+      const response = await fetch(
+        `/api/guru/asesmen/${asesmenData._id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({
+            siswaId,
+            jawaban: jawabanPenilaian,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Gagal menyimpan penilaian."
+        );
+      }
+
+      setSuccess(
+        data.message || "Penilaian berhasil disimpan."
+      );
+
+      await refreshDetailAsesmen(asesmenData._id);
+    } catch (err: any) {
+      setError(
+        err.message || "Terjadi kesalahan saat menyimpan nilai."
+      );
+    } finally {
+      setSavingId("");
+    }
   }
 
   const menuItems = [
@@ -329,16 +641,9 @@ export default function TampilanTugasGuruPage() {
     },
   ];
 
-  // Hanya data yang memiliki relasi kelas yang valid.
-  const daftarAsesmen = asesmen.filter(
-    (item) => item.kelas
-  );
+  const daftarAsesmen = asesmen.filter((item) => item.kelas);
+  const daftarTugas = tugas.filter((item) => item.kelas);
 
-  const daftarTugas = tugas.filter(
-    (item) => item.kelas
-  );
-
-  // Jumlah otomatis dari data database.
   const jumlahSemua =
     daftarAsesmen.length + daftarTugas.length;
 
@@ -380,8 +685,6 @@ export default function TampilanTugasGuruPage() {
         <nav className="px-3 space-y-2">
           {menuItems.map((item) => {
             const Icon = item.icon;
-
-            // Warna aktif berdasarkan URL halaman saat ini.
             const active = pathname === item.href;
 
             return (
@@ -426,7 +729,7 @@ export default function TampilanTugasGuruPage() {
             </button>
 
             <div>
-               <h2 className="text-2xl font-bold text-[#171044]">
+              <h2 className="text-2xl font-bold text-[#171044]">
                 {selected
                   ? "Detail Pengumpulan"
                   : "Tampilan Tugas"}
@@ -460,6 +763,13 @@ export default function TampilanTugasGuruPage() {
             </div>
           )}
 
+          {success && (
+            <div className="mb-5 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+              <CheckCircle2 size={17} />
+              {success}
+            </div>
+          )}
+
           {loading ? (
             <div className="bg-white rounded-xl p-10 text-center text-sm text-gray-500 shadow-sm">
               Memuat data...
@@ -472,6 +782,7 @@ export default function TampilanTugasGuruPage() {
                   setSelected(null);
                   setSiswa([]);
                   setError("");
+                  setSuccess("");
                 }}
                 className="mb-5 flex items-center gap-2 text-sm font-semibold text-[#3925ED] hover:underline"
               >
@@ -495,16 +806,21 @@ export default function TampilanTugasGuruPage() {
 
                   <span
                     className={`h-fit px-3 py-1.5 rounded-full text-xs font-semibold ${statusStyle(
-                      selected.data.status
+                      selected.jenis === "ASESMEN"
+                        ? statusAsesmen(selected.data)
+                        : statusTugas(selected.data)
                     )}`}
                   >
-                    {statusLabel(selected.data.status)}
+                    {statusLabel(
+                      selected.jenis === "ASESMEN"
+                        ? statusAsesmen(selected.data)
+                        : statusTugas(selected.data)
+                    )}
                   </span>
                 </div>
 
                 <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
-                  {selected.data.deskripsi ||
-                    "Tidak ada deskripsi."}
+                  {selected.data.deskripsi || "Tidak ada deskripsi."}
                 </p>
 
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
@@ -623,9 +939,7 @@ export default function TampilanTugasGuruPage() {
                       </h4>
 
                       <a
-                        href={
-                          (selected.data as Tugas).lampiran!.url
-                        }
+                        href={(selected.data as Tugas).lampiran!.url}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-2 rounded-lg bg-[#F1EFFF] text-[#3925ED] px-4 py-3 text-sm font-semibold hover:bg-[#E8E4FF]"
@@ -647,7 +961,7 @@ export default function TampilanTugasGuruPage() {
                     </h3>
 
                     <p className="text-xs text-gray-500 mt-1">
-                      Siswa aktif di kelas{" "}
+                      Status pengumpulan siswa kelas{" "}
                       {selected.data.kelas?.namaKelas || "-"}
                     </p>
                   </div>
@@ -684,40 +998,43 @@ export default function TampilanTugasGuruPage() {
                       </thead>
 
                       <tbody>
-                        {siswa.map((item, index) => (
-                          <tr
-                            key={item._id}
-                            className="border-b border-gray-50 text-sm"
-                          >
-                            <td className="py-3 px-3 text-gray-500">
-                              {index + 1}
-                            </td>
+                        {siswa.map((item, index) => {
+                          const status =
+                            statusPengumpulanSiswa(item._id);
 
-                            <td className="py-3 px-3 text-gray-600">
-                              {item.nis}
-                            </td>
+                          return (
+                            <tr
+                              key={item._id}
+                              className="border-b border-gray-50 text-sm"
+                            >
+                              <td className="py-3 px-3 text-gray-500">
+                                {index + 1}
+                              </td>
 
-                            <td className="py-3 px-3 font-medium text-[#171044]">
-                              {item.nama}
-                            </td>
+                              <td className="py-3 px-3 text-gray-600">
+                                {item.nis}
+                              </td>
 
-                            <td className="py-3 px-3">
-                              <span className="rounded-full bg-gray-100 text-gray-600 px-2.5 py-1 text-xs">
-                                Menunggu role Siswa
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
+                              <td className="py-3 px-3 font-medium text-[#171044]">
+                                {item.nama}
+                              </td>
+
+                              <td className="py-3 px-3">
+                                <span
+                                  className={`rounded-full px-2.5 py-1 text-xs ${statusStyle(
+                                    status
+                                  )}`}
+                                >
+                                  {statusLabel(status)}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 )}
-
-                <div className="mt-4 rounded-lg border border-amber-100 bg-amber-50 p-3 text-xs text-amber-800 leading-relaxed">
-                  Status pengumpulan per siswa akan tersambung setelah
-                  fitur login dan pengumpulan pada role Siswa dibuat.
-                  Daftar siswa di atas diambil dari database.
-                </div>
               </section>
 
               {/* HASIL ASESMEN */}
@@ -730,7 +1047,7 @@ export default function TampilanTugasGuruPage() {
                       </h3>
 
                       <p className="text-xs text-gray-500 mt-1">
-                        Jawaban dari siswa yang sudah mengumpulkan.
+                        Periksa jawaban pilihan ganda dan nilai jawaban esai siswa.
                       </p>
                     </div>
 
@@ -751,107 +1068,372 @@ export default function TampilanTugasGuruPage() {
                       </p>
 
                       <p className="text-xs mt-1">
-                        Hasil jawaban akan muncul setelah siswa
-                        mengerjakan asesmen.
+                        Hasil jawaban akan muncul setelah siswa mengerjakan asesmen.
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-5">
-                      {pengumpulanAsesmen.map((hasil, index) => (
-                        <div
-                          key={hasil._id || index}
-                          className="rounded-xl border border-gray-100 p-4 md:p-5"
-                        >
-                          <div className="flex flex-wrap justify-between gap-3 border-b border-gray-100 pb-4">
-                            <div>
-                              <p className="font-bold text-sm text-[#171044]">
-                                {hasil.siswa?.name || "Akun siswa"}
-                              </p>
+                      {pengumpulanAsesmen.map((hasil, index) => {
+                        const asesmenData = selected.data as Asesmen;
+                        const siswaId = hasil.siswa?._id || "";
+                        const soalEsai = asesmenData.soal.filter(
+                          (soal) => soal.tipe === "ESAI"
+                        );
 
-                              <p className="text-xs text-gray-500 mt-1">
-                                {hasil.siswa?.email || "-"}
-                              </p>
+                        const semuaEsaiTerisi = soalEsai.every(
+                          (soal) => {
+                            const draft = getDraft(hasil, soal);
+                            return draft.nilai.trim() !== "";
+                          }
+                        );
 
-                              <p className="text-xs text-gray-500 mt-1">
-                                Dikumpulkan:{" "}
-                                {formatTanggal(hasil.dikumpulkanPada)}
-                              </p>
+                        const sedangMenyimpan =
+                          savingId === siswaId;
+
+                        return (
+                          <div
+                            key={hasil._id || index}
+                            className="rounded-xl border border-gray-100 p-4 md:p-5"
+                          >
+                            {/* IDENTITAS SISWA */}
+                            <div className="flex flex-wrap justify-between gap-3 border-b border-gray-100 pb-4">
+                              <div>
+                                <p className="font-bold text-sm text-[#171044]">
+                                  {namaSiswa(hasil.siswa)}
+                                </p>
+
+                                <p className="text-xs text-gray-500 mt-1">
+                                  NIS: {nisSiswa(hasil.siswa)}
+                                </p>
+
+                                <p className="text-xs text-gray-500 mt-1">
+                                  {hasil.siswa?.email || "-"}
+                                </p>
+
+                                <p className="text-xs text-gray-500 mt-1">
+                                  Dikumpulkan:{" "}
+                                  {formatTanggal(hasil.dikumpulkanPada)}
+                                </p>
+                              </div>
+
+                              <div className="text-right">
+                                <span
+                                  className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(
+                                    hasil.status
+                                  )}`}
+                                >
+                                  {statusLabel(hasil.status)}
+                                </span>
+
+                                <p className="text-sm font-bold text-[#3925ED] mt-2">
+                                  Nilai akhir:{" "}
+                                  {hasil.nilaiAkhir ?? "Belum dinilai"}
+                                </p>
+                              </div>
                             </div>
 
-                            <div className="text-right">
-                              <span
-                                className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(
-                                  hasil.status
-                                )}`}
-                              >
-                                {statusLabel(hasil.status)}
-                              </span>
+                            {/* JAWABAN SISWA */}
+                            <div className="mt-5 space-y-5">
+                              {asesmenData.soal?.map(
+                                (soal, soalIndex) => {
+                                  const jawaban =
+                                    hasil.jawaban?.find(
+                                      (item) =>
+                                        String(item.soalId) ===
+                                        String(soal._id)
+                                    );
 
-                              <p className="text-sm font-bold text-[#3925ED] mt-2">
-                                Nilai:{" "}
-                                {hasil.nilaiAkhir ?? "Belum dinilai"}
-                              </p>
-                            </div>
-                          </div>
+                                  const pilihanDipilih =
+                                    jawaban?.jawabanPilihan !== null &&
+                                    jawaban?.jawabanPilihan !== undefined
+                                      ? soal.pilihan?.[
+                                          jawaban.jawabanPilihan
+                                        ]
+                                      : null;
 
-                          <div className="mt-4 space-y-4">
-                            {(selected.data as Asesmen).soal?.map(
-                              (soal, soalIndex) => {
-                                const jawaban =
-                                  hasil.jawaban?.find(
-                                    (item) =>
-                                      String(item.soalId) ===
-                                      String(soal._id)
+                                  const indexJawabanBenar =
+                                    soal.pilihan?.findIndex(
+                                      (pilihan) => pilihan.benar
+                                    ) ?? -1;
+
+                                  const pilihanBenar =
+                                    indexJawabanBenar >= 0
+                                      ? soal.pilihan[indexJawabanBenar]
+                                      : null;
+
+                                  const sudahMenjawabPilihan =
+                                    soal.tipe === "PILIHAN_GANDA" &&
+                                    pilihanDipilih !== null;
+
+                                  const jawabanBenar =
+                                    sudahMenjawabPilihan &&
+                                    pilihanDipilih?.benar === true;
+
+                                  const draft =
+                                    soal.tipe === "ESAI"
+                                      ? getDraft(hasil, soal)
+                                      : null;
+
+                                  const sudahDinilaiEsai =
+                                    jawaban?.nilai !== null &&
+                                    jawaban?.nilai !== undefined;
+
+                                  return (
+                                    <div
+                                      key={soal._id}
+                                      className="rounded-xl border border-gray-100 overflow-hidden"
+                                    >
+                                      <div className="bg-[#F8F7FF] px-4 py-3 flex flex-wrap justify-between gap-2">
+                                        <p className="text-sm font-bold text-[#171044]">
+                                          Soal {soalIndex + 1}
+                                        </p>
+
+                                        <span className="text-xs font-semibold text-[#3925ED]">
+                                          {soal.poin} poin
+                                        </span>
+                                      </div>
+
+                                      <div className="p-4">
+                                        <p className="text-sm text-gray-700 leading-relaxed">
+                                          {soal.pertanyaan}
+                                        </p>
+
+                                        {/* PILIHAN GANDA */}
+                                        {soal.tipe === "PILIHAN_GANDA" && (
+                                          <div className="mt-4">
+                                            <p className="text-xs text-gray-500 mb-2">
+                                              Jawaban siswa
+                                            </p>
+
+                                            <div
+                                              className={`rounded-lg border p-3 ${
+                                                !sudahMenjawabPilihan
+                                                  ? "bg-gray-50 border-gray-200"
+                                                  : jawabanBenar
+                                                    ? "bg-green-50 border-green-200"
+                                                    : "bg-red-50 border-red-200"
+                                              }`}
+                                            >
+                                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <p className="text-sm text-gray-800">
+                                                  {pilihanDipilih
+                                                    ? `${String.fromCharCode(
+                                                        65 +
+                                                          (jawaban?.jawabanPilihan ?? 0)
+                                                      )}. ${pilihanDipilih.teks}`
+                                                    : "Belum dijawab"}
+                                                </p>
+
+                                                {sudahMenjawabPilihan && (
+                                                  <span
+                                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                                      jawabanBenar
+                                                        ? "bg-green-100 text-green-700"
+                                                        : "bg-red-100 text-red-700"
+                                                    }`}
+                                                  >
+                                                    {jawabanBenar ? (
+                                                      <>
+                                                        <CheckCircle2 size={13} />
+                                                        Benar
+                                                      </>
+                                                    ) : (
+                                                      <>
+                                                        <AlertCircle size={13} />
+                                                        Salah
+                                                      </>
+                                                    )}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+
+                                            {!jawabanBenar && pilihanBenar && (
+                                              <div className="mt-2 rounded-lg bg-green-50 border border-green-100 p-3">
+                                                <p className="text-xs font-semibold text-green-700">
+                                                  Jawaban yang benar
+                                                </p>
+                                                <p className="text-sm text-green-800 mt-1">
+                                                  {String.fromCharCode(
+                                                    65 + indexJawabanBenar
+                                                  )}
+                                                  . {pilihanBenar.teks}
+                                                </p>
+                                              </div>
+                                            )}
+
+                                            {jawaban?.nilai !== null &&
+                                              jawaban?.nilai !== undefined && (
+                                                <p className="text-xs font-semibold text-[#3925ED] mt-3">
+                                                  Nilai soal: {jawaban.nilai} / {soal.poin}
+                                                </p>
+                                              )}
+                                          </div>
+                                        )}
+
+                                        {/* ESAI */}
+                                        {soal.tipe === "ESAI" && (
+                                          <div className="mt-4 space-y-4">
+                                            <div className="rounded-lg bg-gray-50 border border-gray-100 p-3">
+                                              <p className="text-xs text-gray-500 mb-2">
+                                                Jawaban esai siswa
+                                              </p>
+
+                                              <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+                                                {jawaban?.jawabanEsai?.trim()
+                                                  ? jawaban.jawabanEsai
+                                                  : "Siswa tidak mengisi jawaban."}
+                                              </p>
+                                            </div>
+
+                                            <div className="rounded-xl border border-[#E4E0FF] bg-[#FBFAFF] p-4">
+                                              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                                <p className="text-sm font-bold text-[#171044]">
+                                                  Penilaian Guru
+                                                </p>
+
+                                                {sudahDinilaiEsai && (
+                                                  <span className="text-xs font-semibold text-green-700 bg-green-50 rounded-full px-2.5 py-1">
+                                                    Sudah dinilai
+                                                  </span>
+                                                )}
+                                              </div>
+
+                                              <div className="mb-4">
+                                                <label className="block text-xs font-semibold text-gray-600 mb-2">
+                                                  Nilai Esai (maksimal {soal.poin} poin)
+                                                </label>
+
+                                                <div className="flex items-center gap-3">
+                                                  <input
+                                                    type="number"
+                                                    min="0"
+                                                    max={soal.poin}
+                                                    step="0.5"
+                                                    value={draft?.nilai || ""}
+                                                    onChange={(e) =>
+                                                      ubahDraft(
+                                                        siswaId,
+                                                        soal._id,
+                                                        "nilai",
+                                                        e.target.value
+                                                      )
+                                                    }
+                                                    placeholder="Masukkan nilai"
+                                                    className="w-full max-w-[180px] rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-[#171044] outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
+                                                  />
+
+                                                  <span className="text-sm text-gray-500">
+                                                    / {soal.poin} poin
+                                                  </span>
+                                                </div>
+                                              </div>
+
+                                              <div>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-2">
+                                                  Komentar Guru
+                                                </label>
+
+                                                <textarea
+                                                  rows={3}
+                                                  value={draft?.komentar || ""}
+                                                  onChange={(e) =>
+                                                    ubahDraft(
+                                                      siswaId,
+                                                      soal._id,
+                                                      "komentar",
+                                                      e.target.value
+                                                    )
+                                                  }
+                                                  placeholder="Berikan komentar atau masukan untuk jawaban siswa..."
+                                                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none resize-y focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
+                                                />
+                                              </div>
+
+                                              {sudahDinilaiEsai && (
+                                                <p className="text-xs text-green-700 mt-3">
+                                                  Nilai tersimpan sebelumnya:{" "}
+                                                  {jawaban?.nilai} / {soal.poin}
+                                                </p>
+                                              )}
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {jawaban?.komentar &&
+                                          soal.tipe === "PILIHAN_GANDA" && (
+                                            <p className="text-xs text-gray-500 mt-3">
+                                              Komentar Guru: {jawaban.komentar}
+                                            </p>
+                                          )}
+                                      </div>
+                                    </div>
                                   );
+                                }
+                              )}
+                            </div>
 
-                                return (
-                                  <div key={soal._id}>
-                                    <p className="text-sm font-semibold text-[#171044]">
-                                      {soalIndex + 1}.{" "}
-                                      {soal.pertanyaan}
+                            {/* TOMBOL SIMPAN NILAI */}
+                            {soalEsai.length > 0 && (
+                              <div className="mt-5 border-t border-gray-100 pt-4">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <div>
+                                    <p className="text-xs font-semibold text-[#171044]">
+                                      {semuaEsaiTerisi
+                                        ? "Semua nilai esai sudah diisi."
+                                        : "Masih ada nilai esai yang belum diisi."}
                                     </p>
 
-                                    <div className="mt-2 rounded-lg bg-gray-50 p-3">
-                                      <p className="text-xs text-gray-500 mb-1">
-                                        Jawaban siswa
-                                      </p>
-
-                                      <p className="text-sm text-gray-700 whitespace-pre-wrap">
-                                        {soal.tipe === "PILIHAN_GANDA"
-                                          ? jawaban?.jawabanPilihan !==
-                                              null &&
-                                            jawaban?.jawabanPilihan !==
-                                              undefined
-                                            ? soal.pilihan?.[
-                                                jawaban.jawabanPilihan
-                                              ]?.teks ||
-                                              "Jawaban tidak tersedia"
-                                            : "Belum dijawab"
-                                          : jawaban?.jawabanEsai ||
-                                            "Belum dijawab"}
-                                      </p>
-                                    </div>
-
-                                    {jawaban?.komentar && (
-                                      <p className="text-xs text-gray-500 mt-2">
-                                        Komentar Guru:{" "}
-                                        {jawaban.komentar}
-                                      </p>
-                                    )}
-
-                                    {jawaban?.nilai !== null &&
-                                      jawaban?.nilai !== undefined && (
-                                        <p className="text-xs text-[#3925ED] mt-2">
-                                          Nilai soal: {jawaban.nilai}
-                                        </p>
-                                      )}
+                                    <p className="text-xs text-gray-500 mt-1">
+                                      {soalEsai.length} soal esai perlu dinilai.
+                                    </p>
                                   </div>
-                                );
-                              }
+
+                                  <button
+                                    onClick={() =>
+                                      simpanPenilaian(hasil)
+                                    }
+                                    disabled={
+                                      sedangMenyimpan ||
+                                      hasil.status === "MENGERJAKAN"
+                                    }
+                                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#3925ED] hover:bg-[#2818C9] disabled:bg-gray-300 disabled:cursor-not-allowed text-white px-5 py-3 text-sm font-semibold transition"
+                                  >
+                                    {sedangMenyimpan ? (
+                                      <>
+                                        <Loader2
+                                          size={16}
+                                          className="animate-spin"
+                                        />
+                                        Menyimpan...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Save size={16} />
+                                        Simpan Nilai
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+
+                                {hasil.status === "MENGERJAKAN" && (
+                                  <p className="text-xs text-amber-700 mt-3">
+                                    Penilaian belum tersedia karena siswa belum mengumpulkan asesmen.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {soalEsai.length === 0 && (
+                              <div className="mt-4 rounded-lg bg-green-50 border border-green-100 p-3">
+                                <p className="text-xs text-green-700 font-medium">
+                                  Asesmen ini hanya memiliki soal pilihan ganda. Penilaian dilakukan otomatis oleh sistem.
+                                </p>
+                              </div>
                             )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </section>
@@ -901,7 +1483,11 @@ export default function TampilanTugasGuruPage() {
                           <div className="flex flex-wrap justify-between gap-3">
                             <div>
                               <p className="font-bold text-sm text-[#171044]">
-                                {hasil.siswa?.name || "Akun siswa"}
+                                {namaSiswa(hasil.siswa)}
+                              </p>
+
+                              <p className="text-xs text-gray-500 mt-1">
+                                NIS: {nisSiswa(hasil.siswa)}
                               </p>
 
                               <p className="text-xs text-gray-500 mt-1">
@@ -978,8 +1564,7 @@ export default function TampilanTugasGuruPage() {
                 </h3>
 
                 <p className="text-sm text-gray-500 mt-1">
-                  Pilih asesmen atau tugas untuk melihat detail dan
-                  hasil pengumpulan siswa.
+                  Pilih asesmen atau tugas untuk melihat detail dan hasil pengumpulan siswa.
                 </p>
               </div>
 
@@ -1040,75 +1625,78 @@ export default function TampilanTugasGuruPage() {
                       </p>
 
                       <p className="text-sm text-gray-500 mt-1">
-                        Asesmen yang dibuat melalui halaman Asesmen
-                        akan muncul di sini.
+                        Asesmen yang dibuat melalui halaman Asesmen akan muncul di sini.
                       </p>
                     </div>
                   ) : (
                     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-                      {daftarAsesmen.map((item) => (
-                        <div
-                          key={item._id}
-                          className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col"
-                        >
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-[#F1EFFF] text-[#3925ED] flex items-center justify-center">
-                              <ClipboardCheck size={20} />
+                      {daftarAsesmen.map((item) => {
+                        const status = statusAsesmen(item);
+
+                        return (
+                          <div
+                            key={item._id}
+                            className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col"
+                          >
+                            <div className="flex justify-between items-start gap-3">
+                              <div className="w-10 h-10 rounded-lg bg-[#F1EFFF] text-[#3925ED] flex items-center justify-center">
+                                <ClipboardCheck size={20} />
+                              </div>
+
+                              <span
+                                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusStyle(
+                                  status
+                                )}`}
+                              >
+                                {statusLabel(status)}
+                              </span>
                             </div>
 
-                            <span
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusStyle(
-                                item.status
-                              )}`}
+                            <h4 className="font-bold text-[#171044] mt-4">
+                              {item.judul}
+                            </h4>
+
+                            <p className="text-xs text-gray-500 mt-1">
+                              {item.kelas?.namaKelas} •{" "}
+                              {item.kelas?.tingkat}
+                            </p>
+
+                            <p className="text-xs text-gray-500 mt-3 line-clamp-2">
+                              {item.deskripsi || "Tidak ada deskripsi."}
+                            </p>
+
+                            <div className="mt-4 pt-4 border-t border-gray-100 space-y-2 text-xs text-gray-500">
+                              <p className="flex items-center gap-2">
+                                <BookOpenCheck size={14} />
+                                {item.soal?.length || 0} soal
+                              </p>
+
+                              <p className="flex items-center gap-2">
+                                <Clock size={14} />
+                                {item.durasi} menit
+                              </p>
+
+                              <p className="flex items-center gap-2">
+                                <CalendarDays size={14} />
+                                Batas: {formatTanggal(item.batasWaktu)}
+                              </p>
+                            </div>
+
+                            <button
+                              onClick={() =>
+                                bukaDetail({
+                                  jenis: "ASESMEN",
+                                  data: item,
+                                })
+                              }
+                              className="mt-5 w-full flex items-center justify-center gap-2 rounded-lg bg-[#3925ED] hover:bg-[#2818C9] text-white py-2.5 text-sm font-semibold transition"
                             >
-                              {statusLabel(item.status)}
-                            </span>
+                              <Eye size={16} />
+                              Lihat Detail & Hasil
+                            </button>
                           </div>
-
-                          <h4 className="font-bold text-[#171044] mt-4">
-                            {item.judul}
-                          </h4>
-
-                          <p className="text-xs text-gray-500 mt-1">
-                            {item.kelas?.namaKelas} •{" "}
-                            {item.kelas?.tingkat}
-                          </p>
-
-                          <p className="text-xs text-gray-500 mt-3 line-clamp-2">
-                            {item.deskripsi || "Tidak ada deskripsi."}
-                          </p>
-
-                          <div className="mt-4 pt-4 border-t border-gray-100 space-y-2 text-xs text-gray-500">
-                            <p className="flex items-center gap-2">
-                              <BookOpenCheck size={14} />
-                              {item.soal?.length || 0} soal
-                            </p>
-
-                            <p className="flex items-center gap-2">
-                              <Clock size={14} />
-                              {item.durasi} menit
-                            </p>
-
-                            <p className="flex items-center gap-2">
-                              <CalendarDays size={14} />
-                              Batas: {formatTanggal(item.batasWaktu)}
-                            </p>
-                          </div>
-
-                          <button
-                            onClick={() =>
-                              bukaDetail({
-                                jenis: "ASESMEN",
-                                data: item,
-                              })
-                            }
-                            className="mt-5 w-full flex items-center justify-center gap-2 rounded-lg bg-[#3925ED] hover:bg-[#2818C9] text-white py-2.5 text-sm font-semibold transition"
-                          >
-                            <Eye size={16} />
-                            Lihat Detail & Hasil
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </section>
@@ -1135,72 +1723,75 @@ export default function TampilanTugasGuruPage() {
                       </p>
 
                       <p className="text-sm text-gray-500 mt-1">
-                        Tugas yang dibuat melalui halaman Asesmen
-                        akan muncul di sini.
+                        Tugas yang dibuat melalui halaman Asesmen akan muncul di sini.
                       </p>
                     </div>
                   ) : (
                     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-                      {daftarTugas.map((item) => (
-                        <div
-                          key={item._id}
-                          className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col"
-                        >
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-[#FCEFFC] text-[#B34BAA] flex items-center justify-center">
-                              <FileText size={20} />
+                      {daftarTugas.map((item) => {
+                        const status = statusTugas(item);
+
+                        return (
+                          <div
+                            key={item._id}
+                            className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col"
+                          >
+                            <div className="flex justify-between items-start gap-3">
+                              <div className="w-10 h-10 rounded-lg bg-[#FCEFFC] text-[#B34BAA] flex items-center justify-center">
+                                <FileText size={20} />
+                              </div>
+
+                              <span
+                                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusStyle(
+                                  status
+                                )}`}
+                              >
+                                {statusLabel(status)}
+                              </span>
                             </div>
 
-                            <span
-                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusStyle(
-                                item.status
-                              )}`}
+                            <h4 className="font-bold text-[#171044] mt-4">
+                              {item.judul}
+                            </h4>
+
+                            <p className="text-xs text-gray-500 mt-1">
+                              {item.kelas?.namaKelas} •{" "}
+                              {item.kelas?.tingkat}
+                            </p>
+
+                            <p className="text-xs text-gray-500 mt-3 line-clamp-2">
+                              {item.deskripsi || "Tidak ada deskripsi."}
+                            </p>
+
+                            <div className="mt-4 pt-4 border-t border-gray-100 space-y-2 text-xs text-gray-500">
+                              <p className="flex items-center gap-2">
+                                <CalendarDays size={14} />
+                                Batas:{" "}
+                                {formatTanggal(item.batasPengumpulan)}
+                              </p>
+
+                              <p className="flex items-center gap-2">
+                                <Paperclip size={14} />
+                                {item.lampiran?.nama ||
+                                  "Tidak ada lampiran"}
+                              </p>
+                            </div>
+
+                            <button
+                              onClick={() =>
+                                bukaDetail({
+                                  jenis: "TUGAS",
+                                  data: item,
+                                })
+                              }
+                              className="mt-5 w-full flex items-center justify-center gap-2 rounded-lg bg-[#3925ED] hover:bg-[#2818C9] text-white py-2.5 text-sm font-semibold transition"
                             >
-                              {statusLabel(item.status)}
-                            </span>
+                              <Eye size={16} />
+                              Lihat Detail & Hasil
+                            </button>
                           </div>
-
-                          <h4 className="font-bold text-[#171044] mt-4">
-                            {item.judul}
-                          </h4>
-
-                          <p className="text-xs text-gray-500 mt-1">
-                            {item.kelas?.namaKelas} •{" "}
-                            {item.kelas?.tingkat}
-                          </p>
-
-                          <p className="text-xs text-gray-500 mt-3 line-clamp-2">
-                            {item.deskripsi || "Tidak ada deskripsi."}
-                          </p>
-
-                          <div className="mt-4 pt-4 border-t border-gray-100 space-y-2 text-xs text-gray-500">
-                            <p className="flex items-center gap-2">
-                              <CalendarDays size={14} />
-                              Batas:{" "}
-                              {formatTanggal(item.batasPengumpulan)}
-                            </p>
-
-                            <p className="flex items-center gap-2">
-                              <Paperclip size={14} />
-                              {item.lampiran?.nama ||
-                                "Tidak ada lampiran"}
-                            </p>
-                          </div>
-
-                          <button
-                            onClick={() =>
-                              bukaDetail({
-                                jenis: "TUGAS",
-                                data: item,
-                              })
-                            }
-                            className="mt-5 w-full flex items-center justify-center gap-2 rounded-lg bg-[#3925ED] hover:bg-[#2818C9] text-white py-2.5 text-sm font-semibold transition"
-                          >
-                            <Eye size={16} />
-                            Lihat Detail & Hasil
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </section>

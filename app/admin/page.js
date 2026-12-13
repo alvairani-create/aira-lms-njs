@@ -2,7 +2,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import {
+  Menu,
+  LayoutDashboard,
+  School,
+  Users,
+  GraduationCap,
+  BookOpen,
+  UserRound,
+  BookMarked,
+  UserCog,
+  ClipboardList,
+  TrendingUp,
+} from "lucide-react";
 
 export default function AdminDashboard() {
   const [data, setData] = useState(null);
@@ -21,12 +33,12 @@ export default function AdminDashboard() {
         const result = await response.json();
 
         if (!response.ok) {
-          throw new Error(result.message);
+          throw new Error(result.message || "Gagal mengambil data dashboard");
         }
 
         setData(result);
       } catch (err) {
-        setError(err.message);
+        setError(err.message || "Terjadi kesalahan");
       } finally {
         setLoading(false);
       }
@@ -36,31 +48,39 @@ export default function AdminDashboard() {
   }, []);
 
   const menu = [
-    ["Dashboard", "/admin"],
-    ["Manajemen Kelas", "/admin/kelas"],
-    ["Manajemen Siswa", "/admin/siswa"],
-    ["Manajemen Guru", "/admin/guru"],
-    ["Manajemen Mapel", "/admin/mapel"],
-    ["Manajemen Kepsek", "/admin/kepsek"],
-    ["Manajemen Kurikulum", "/admin/kurikulum"],
+    { name: "Dashboard", link: "/admin", icon: LayoutDashboard },
+    { name: "Manajemen Kelas", link: "/admin/kelas", icon: School },
+    { name: "Manajemen Siswa", link: "/admin/siswa", icon: GraduationCap },
+    { name: "Manajemen Guru", link: "/admin/guru", icon: Users },
+    { name: "Manajemen Mapel", link: "/admin/mapel", icon: BookOpen },
+    { name: "Manajemen Kepsek", link: "/admin/kepsek", icon: UserRound },
+    { name: "Manajemen Kurikulum", link: "/admin/kurikulum", icon: BookMarked },
   ];
 
   const stats = [
     {
       title: "Total Guru",
       value: data?.statistik?.totalGuru,
+      icon: Users,
+      color: "bg-blue-100 text-blue-600",
     },
     {
       title: "Total Siswa",
       value: data?.statistik?.totalSiswa,
+      icon: GraduationCap,
+      color: "bg-pink-100 text-pink-600",
     },
     {
       title: "Total Kelas",
       value: data?.statistik?.totalKelas,
+      icon: School,
+      color: "bg-purple-100 text-purple-600",
     },
     {
-      title: "Pelajaran",
+      title: "Total Pelajaran",
       value: data?.statistik?.totalPelajaran,
+      icon: BookOpen,
+      color: "bg-green-100 text-green-600",
     },
   ];
 
@@ -88,59 +108,61 @@ export default function AdminDashboard() {
   }
 
   function warnaTindakan(tindakan) {
-    if (tindakan === "Tambah") {
-      return "bg-green-100 text-green-700";
-    }
-
-    if (tindakan === "Edit") {
-      return "bg-blue-100 text-blue-700";
-    }
-
-    if (tindakan === "Hapus") {
-      return "bg-red-100 text-red-700";
-    }
+    if (tindakan === "Tambah") return "bg-green-100 text-green-700";
+    if (tindakan === "Edit") return "bg-blue-100 text-blue-700";
+    if (tindakan === "Hapus") return "bg-red-100 text-red-700";
 
     return "bg-gray-100 text-gray-700";
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f5f5] flex">
+    <div className="min-h-screen bg-[#F7F7FC] flex">
       {/* SIDEBAR */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-[101] w-[140px] bg-[#08003d] text-white min-h-screen flex flex-col shrink-0 transition-transform duration-300 ${
+        className={`fixed lg:sticky top-0 left-0 z-[101] w-[210px] h-screen bg-[#08003D] text-white flex flex-col shrink-0 transition-transform duration-300 ${
           sidebarOpen
             ? "translate-x-0"
             : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        <div className="h-[80px] flex items-center justify-center text-center">
-          <h2 className="font-bold italic text-sm leading-5">
+        <div className="px-7 pt-9 pb-8">
+          <h2 className="font-bold italic text-xl leading-6">
             EduLearn
             <br />
             Platform
           </h2>
         </div>
 
-        <nav className="px-3 flex-1 space-y-1">
-          {menu.map(([name, link], i) => (
-            <a
-              key={link}
-              href={link}
-              onClick={() => setSidebarOpen(false)}
-              className={`block text-center text-[10px] py-2 px-1 ${
-                i === 0
-                  ? "bg-[#3925ed]"
-                  : "hover:bg-[#21136e]"
-              }`}
-            >
-              {name}
-            </a>
-          ))}
+        <nav className="px-3 space-y-2 flex-1">
+          {menu.map((item, index) => {
+            const Icon = item.icon;
+            const active = index === 0;
+
+            return (
+              <a
+                key={item.link}
+                href={item.link}
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center gap-3 px-3 py-3 rounded-md text-xs transition ${
+                  active
+                    ? "bg-[#3925ED] text-white"
+                    : "text-white/80 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{item.name}</span>
+              </a>
+            );
+          })}
         </nav>
 
-        <div className="px-5 pb-12">
-          <div className="border-t border-gray-500 pt-3">
-            <a href="/login" className="text-[10px]">
+        {/* LOGOUT TANPA IKON */}
+        <div className="mt-auto px-5 pb-8">
+          <div className="border-t border-white/20 pt-4">
+            <a
+              href="/login"
+              className="block px-3 py-3 rounded-md text-xs text-white/80 hover:bg-white/10 hover:text-white transition"
+            >
               Logout
             </a>
           </div>
@@ -159,31 +181,30 @@ export default function AdminDashboard() {
 
       {/* MAIN CONTENT */}
       <div className="flex-1 min-w-0">
-
-        {/* HEADER - SAMA PERSIS DENGAN GURU GENERATE NILAI */}
-        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
-
-          <div className="flex items-center gap-3">
+        {/* HEADER */}
+        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 lg:px-10 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg text-[#171044]"
+              className="lg:hidden p-2 rounded-lg text-[#171044] hover:bg-gray-100"
+              aria-label="Buka menu"
             >
-              <Menu size={21} />
+              <Menu size={22} />
             </button>
 
             <div>
               <h2 className="text-2xl font-bold text-[#171044]">
-                Dashboard
+                Selamat datang, Administrator!
               </h2>
 
-              <p className="text-xs md:text-[13px] text-gray-400 mt-1">
-                Selamat datang, Administrator! Berikut ringkasan aktivitas sistem.
+              <p className="text-sm text-gray-500 mt-1">
+                Berikut ringkasan aktivitas sistem.
               </p>
             </div>
           </div>
 
-          {/* PROFIL ADMIN */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
               A
             </div>
@@ -200,62 +221,84 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        <main className="p-5 md:p-8">
-
-          {/* ERROR */}
+        {/* CONTENT */}
+        <main className="bg-[#F7F7FC] p-5 md:p-8 lg:p-10">
           {error && (
-            <div className="bg-red-100 text-red-700 p-3 text-xs mb-5 rounded">
+            <div className="bg-red-50 border border-red-200 text-red-700 p-4 text-sm mb-6 rounded-lg">
               {error}
             </div>
           )}
 
           {/* STATISTIK */}
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-            {stats.map((item, i) => (
-              <div
-                key={i}
-                className="bg-[#dfa9e9] min-h-[65px] flex flex-col justify-center items-center p-3"
-              >
-                <p className="text-[10px] font-medium">
-                  {item.title}
-                </p>
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
+            {stats.map((item, i) => {
+              const Icon = item.icon;
 
-                <h2 className="text-lg font-bold">
-                  {loading
-                    ? "..."
-                    : item.value === null || item.value === undefined
-                      ? "Belum tersedia"
-                      : item.value.toLocaleString("id-ID")}
-                </h2>
-              </div>
-            ))}
+              return (
+                <div
+                  key={i}
+                  className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4"
+                >
+                  <div
+                    className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${item.color}`}
+                  >
+                    <Icon size={23} strokeWidth={1.8} />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-sm text-gray-500">{item.title}</p>
+
+                    <h2 className="text-2xl font-bold text-[#171044] mt-1">
+                      {loading
+                        ? "..."
+                        : item.value === null || item.value === undefined
+                          ? "0"
+                          : item.value.toLocaleString("id-ID")}
+                    </h2>
+                  </div>
+                </div>
+              );
+            })}
           </section>
 
           {/* AKTIVITAS DAN GRAFIK */}
           <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-
             {/* AKTIVITAS */}
-            <div className="bg-[#aebcfb] p-4 min-h-[185px]">
-              <h2 className="font-bold text-sm mb-3">
-                Aktivitas Terbaru
-              </h2>
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
+                  <ClipboardList size={20} />
+                </div>
+
+                <div>
+                  <h2 className="font-bold text-base text-[#171044]">
+                    Aktivitas Terbaru
+                  </h2>
+
+                  <p className="text-xs text-gray-500 mt-1">
+                    Riwayat aktivitas pengelolaan sistem
+                  </p>
+                </div>
+              </div>
 
               {loading ? (
-                <p className="text-xs">Memuat data...</p>
+                <p className="text-sm text-gray-500 py-5 text-center">
+                  Memuat data...
+                </p>
               ) : data?.aktivitas?.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-1">
                   {data.aktivitas.map((item) => (
                     <div
                       key={item._id}
-                      className="border-b border-gray-500/50 py-2"
+                      className="border-b border-gray-100 last:border-0 py-3"
                     >
-                      <div className="flex justify-between items-center gap-2">
-                        <p className="font-semibold text-xs">
+                      <div className="flex justify-between items-center gap-3">
+                        <p className="font-semibold text-sm text-[#171044]">
                           {item.nama}
                         </p>
 
                         <span
-                          className={`text-[9px] px-2 py-1 rounded ${warnaTindakan(
+                          className={`text-[11px] px-3 py-1 rounded-full font-medium shrink-0 ${warnaTindakan(
                             item.tindakan
                           )}`}
                         >
@@ -263,37 +306,54 @@ export default function AdminDashboard() {
                         </span>
                       </div>
 
-                      <p className="text-[10px] mt-1">
+                      <p className="text-xs text-gray-600 mt-2">
                         {item.deskripsi}
                       </p>
 
-                      <p className="text-[9px] text-gray-700 mt-1">
+                      <p className="text-[11px] text-gray-400 mt-2">
                         {formatTanggal(item.createdAt)}
                       </p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-gray-700">
-                  Belum ada catatan aktivitas.
-                </p>
+                <div className="py-10 text-center">
+                  <ClipboardList
+                    size={30}
+                    className="mx-auto text-gray-300 mb-2"
+                  />
+
+                  <p className="text-sm text-gray-500">
+                    Belum ada catatan aktivitas.
+                  </p>
+                </div>
               )}
             </div>
 
             {/* GRAFIK */}
-            <div className="bg-[#aebcfb] p-4 min-h-[185px]">
-              <h2 className="font-bold text-sm">
-                Statistik Siswa
-              </h2>
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+                  <TrendingUp size={20} />
+                </div>
 
-              <p className="text-[10px] mt-1">
-                Pendaftaran 6 bulan terakhir
-              </p>
+                <div>
+                  <h2 className="font-bold text-base text-[#171044]">
+                    Statistik Siswa
+                  </h2>
 
-              <div className="w-full mt-2">
+                  <p className="text-xs text-gray-500 mt-1">
+                    Pendaftaran 6 bulan terakhir
+                  </p>
+                </div>
+              </div>
+
+              <div className="w-full mt-5">
                 <svg
                   viewBox="0 0 460 165"
                   className="w-full"
+                  role="img"
+                  aria-label="Grafik pendaftaran siswa enam bulan terakhir"
                 >
                   {[0, 1, 2, 3, 4].map((i) => (
                     <g key={i}>
@@ -302,8 +362,8 @@ export default function AdminDashboard() {
                         y1={15 + i * 30}
                         x2="440"
                         y2={15 + i * 30}
-                        stroke="#555"
-                        strokeWidth="0.7"
+                        stroke="#E5E7EB"
+                        strokeWidth="1"
                       />
 
                       <text
@@ -311,7 +371,7 @@ export default function AdminDashboard() {
                         y={19 + i * 30}
                         fontSize="10"
                         textAnchor="end"
-                        fill="black"
+                        fill="#9CA3AF"
                       >
                         {Math.round((max * (4 - i)) / 4)}
                       </text>
@@ -323,22 +383,25 @@ export default function AdminDashboard() {
                       <polyline
                         points={points}
                         fill="none"
-                        stroke="#111"
-                        strokeWidth="1.5"
+                        stroke="#3925ED"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       />
 
                       {chart.map((item, i) => {
                         const x = 50 + i * 76;
-                        const y =
-                          125 - (item.total / max) * 105;
+                        const y = 125 - (item.total / max) * 105;
 
                         return (
                           <g key={i}>
                             <circle
                               cx={x}
                               cy={y}
-                              r="3"
-                              fill="#e9f56b"
+                              r="4"
+                              fill="#E9B9E9"
+                              stroke="#3925ED"
+                              strokeWidth="1.5"
                             />
 
                             <text
@@ -346,7 +409,7 @@ export default function AdminDashboard() {
                               y="151"
                               fontSize="10"
                               textAnchor="middle"
-                              fill="black"
+                              fill="#6B7280"
                             >
                               {item.bulan}
                             </text>
@@ -356,45 +419,82 @@ export default function AdminDashboard() {
                     </>
                   )}
                 </svg>
+
+                {chart.length === 0 && (
+                  <p className="text-sm text-gray-400 text-center py-5">
+                    Belum ada data grafik siswa.
+                  </p>
+                )}
               </div>
             </div>
           </section>
 
           {/* PENGGUNA SISTEM */}
-          <section className="mt-6 flex justify-center">
-            <div className="bg-[#aebcfb] w-full max-w-[380px] p-4">
-              <h2 className="font-bold text-sm mb-3">
-                Pengguna Sistem
-              </h2>
+          <section className="mt-6">
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-10 h-10 rounded-lg bg-pink-100 text-pink-600 flex items-center justify-center">
+                  <UserCog size={20} />
+                </div>
 
-              <div className="grid grid-cols-3 gap-3 text-xs">
+                <div>
+                  <h2 className="font-bold text-base text-[#171044]">
+                    Pengguna Sistem
+                  </h2>
+
+                  <p className="text-xs text-gray-500 mt-1">
+                    Ringkasan akun berdasarkan peran pengguna
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[
-                  ["Admin", data?.pengguna?.admin],
-                  ["Kepala Sekolah", data?.pengguna?.kepsek],
-                  ["Guru", data?.pengguna?.guru],
-                ].map(([name, total]) => (
-                  <div
-                    key={name}
-                    className="flex items-center gap-2"
-                  >
-                    <div className="w-8 h-8 bg-white flex items-center justify-center text-[#b41c0b] font-bold">
-                      {name === "Admin"
-                        ? "A"
-                        : name === "Guru"
-                          ? "G"
-                          : "K"}
-                    </div>
+                  {
+                    name: "Admin",
+                    total: data?.pengguna?.admin,
+                    icon: UserCog,
+                    color: "bg-purple-100 text-purple-600",
+                  },
+                  {
+                    name: "Kepala Sekolah",
+                    total: data?.pengguna?.kepsek,
+                    icon: UserRound,
+                    color: "bg-pink-100 text-pink-600",
+                  },
+                  {
+                    name: "Guru",
+                    total: data?.pengguna?.guru,
+                    icon: Users,
+                    color: "bg-blue-100 text-blue-600",
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
 
-                    <div>
-                      <p className="font-medium">{name}</p>
-                      <p>{loading ? "..." : total ?? 0}</p>
+                  return (
+                    <div
+                      key={item.name}
+                      className="flex items-center gap-3 p-4 bg-[#F7F7FC] rounded-lg"
+                    >
+                      <div
+                        className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${item.color}`}
+                      >
+                        <Icon size={21} />
+                      </div>
+
+                      <div>
+                        <p className="text-sm text-gray-500">{item.name}</p>
+
+                        <p className="text-lg font-bold text-[#171044] mt-1">
+                          {loading ? "..." : item.total ?? 0}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
-
         </main>
       </div>
     </div>

@@ -7,6 +7,7 @@ import { connectDB } from "@/lib/mongodb";
 import { verifyGuruToken } from "@/lib/guru-session";
 
 import Asesmen from "@/models/Asesmen";
+import User from "@/models/user";
 
 export const runtime = "nodejs";
 
@@ -20,18 +21,35 @@ async function getGuru() {
 
   if (!token) return null;
 
-  const session = verifyGuruToken(token);
+  try {
+    const session = verifyGuruToken(token);
 
-  if (
-    !session ||
-    !session.id ||
-    !mongoose.Types.ObjectId.isValid(session.id)
-  ) {
+    if (
+      !session ||
+      !session.id ||
+      !mongoose.Types.ObjectId.isValid(session.id)
+    ) {
+      return null;
+    }
+
+    return session;
+  } catch {
     return null;
   }
-
-  return session;
 }
+
+const populatePengumpulan: any = {
+  path: "pengumpulan.siswa",
+  select: "name email siswa",
+  populate: {
+    path: "siswa",
+    select: "nama nis kelas",
+    populate: {
+      path: "kelas",
+      select: "namaKelas tingkat",
+    },
+  },
+};
 
 // GET DETAIL ASESMEN
 export async function GET(
@@ -59,12 +77,15 @@ export async function GET(
 
     await connectDB();
 
+    // Pastikan model User sudah terdaftar untuk populate.
+    void User;
+
     const asesmen = await Asesmen.findOne({
       _id: id,
       guru: guru.id,
     })
       .populate("kelas", "namaKelas tingkat")
-      .populate("pengumpulan.siswa", "name email")
+      .populate(populatePengumpulan)
       .lean();
 
     if (!asesmen) {
@@ -85,7 +106,7 @@ export async function GET(
   }
 }
 
-// PATCH: SIMPAN PENILAIAN
+// PATCH: SIMPAN PENILAIAN ESAI
 export async function PATCH(
   request: NextRequest,
   context: Context
@@ -137,8 +158,10 @@ export async function PATCH(
       );
     }
 
+    // siswaId yang dikirim adalah ID akun User siswa.
     const pengumpulan = asesmen.pengumpulan.find(
-      (item: any) => String(item.siswa) === String(siswaId)
+      (item: any) =>
+        String(item.siswa) === String(siswaId)
     );
 
     if (!pengumpulan) {
@@ -148,17 +171,24 @@ export async function PATCH(
       );
     }
 
-    for (const item of jawaban) {
-      const jawabanSiswa = pengumpulan.jawaban.find(
-        (j: any) => String(j.soalId) === String(item.soalId)
+    if (pengumpulan.status === "MENGERJAKAN") {
+      return NextResponse.json(
+        { message: "Siswa belum mengumpulkan asesmen." },
+        { status: 400 }
       );
+    }
 
+    // Validasi seluruh nilai esai sebelum menyimpan.
+    for (const item of jawaban) {
       const soal = asesmen.soal.find(
         (s: any) => String(s._id) === String(item.soalId)
       );
 
-      if (!jawabanSiswa || !soal || soal.tipe !== "ESAI") {
-        continue;
+      if (!soal || soal.tipe !== "ESAI") {
+        return NextResponse.json(
+          { message: "Data soal esai tidak valid." },
+          { status: 400 }
+        );
       }
 
       const nilai = Number(item.nilai);
@@ -176,10 +206,33 @@ export async function PATCH(
         );
       }
 
-      jawabanSiswa.nilai = nilai;
-      jawabanSiswa.komentar = String(item.komentar || "").trim();
+      const jawabanSiswa = pengumpulan.jawaban.find(
+        (j: any) => String(j.soalId) === String(item.soalId)
+      );
+
+      if (!jawabanSiswa) {
+        return NextResponse.json(
+          { message: "Jawaban siswa untuk soal tersebut tidak ditemukan." },
+          { status: 404 }
+        );
+      }
     }
 
+    // Simpan nilai dan komentar esai.
+    for (const item of jawaban) {
+      const jawabanSiswa = pengumpulan.jawaban.find(
+        (j: any) => String(j.soalId) === String(item.soalId)
+      );
+
+      if (!jawabanSiswa) continue;
+
+      jawabanSiswa.nilai = Number(item.nilai);
+      jawabanSiswa.komentar = String(
+        item.komentar || ""
+      ).trim();
+    }
+
+    // Periksa apakah seluruh soal sudah memiliki nilai.
     const semuaSudahDinilai = pengumpulan.jawaban.every(
       (item: any) => {
         const soal = asesmen.soal.find(
@@ -195,7 +248,8 @@ export async function PATCH(
 
     if (semuaSudahDinilai) {
       const totalPoin = asesmen.soal.reduce(
-        (total: number, soal: any) => total + soal.poin,
+        (total: number, soal: any) =>
+          total + Number(soal.poin || 0),
         0
       );
 
@@ -217,7 +271,11 @@ export async function PATCH(
     await asesmen.save();
 
     return NextResponse.json({
-      message: "Penilaian berhasil disimpan.",
+      message: semuaSudahDinilai
+        ? "Penilaian berhasil disimpan. Semua soal sudah dinilai."
+        : "Penilaian berhasil disimpan. Masih ada soal yang belum dinilai.",
+      status: pengumpulan.status,
+      nilaiAkhir: pengumpulan.nilaiAkhir,
     });
   } catch (error) {
     console.error("PATCH PENILAIAN ASESMEN ERROR:", error);

@@ -2,7 +2,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import {
+  Menu,
+  LayoutDashboard,
+  School,
+  Users,
+  GraduationCap,
+  BookOpen,
+  UserRound,
+  BookMarked,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 
 const initialForm = {
   namaKelas: "",
@@ -10,6 +21,16 @@ const initialForm = {
   waliKelas: "",
   status: "Aktif",
 };
+
+const menu = [
+  { name: "Dashboard", link: "/admin", icon: LayoutDashboard },
+  { name: "Manajemen Kelas", link: "/admin/kelas", icon: School },
+  { name: "Manajemen Siswa", link: "/admin/siswa", icon: GraduationCap },
+  { name: "Manajemen Guru", link: "/admin/guru", icon: Users },
+  { name: "Manajemen Mapel", link: "/admin/mapel", icon: BookOpen },
+  { name: "Manajemen Kepsek", link: "/admin/kepsek", icon: UserRound },
+  { name: "Manajemen Kurikulum", link: "/admin/kurikulum", icon: BookMarked },
+];
 
 export default function ManajemenKelas() {
   const [kelas, setKelas] = useState([]);
@@ -22,7 +43,6 @@ export default function ManajemenKelas() {
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // AMBIL DATA MONGODB
   async function loadData() {
     try {
       setLoading(true);
@@ -52,7 +72,6 @@ export default function ManajemenKelas() {
     loadData();
   }, []);
 
-  // TAMBAH KELAS
   function openAdd() {
     setEditing(null);
     setForm({ ...initialForm });
@@ -60,7 +79,6 @@ export default function ManajemenKelas() {
     setShowForm(true);
   }
 
-  // EDIT KELAS
   function openEdit(item) {
     setEditing(item._id);
 
@@ -75,7 +93,6 @@ export default function ManajemenKelas() {
     setShowForm(true);
   }
 
-  // SIMPAN DATA
   async function saveKelas(e) {
     e.preventDefault();
 
@@ -124,7 +141,6 @@ export default function ManajemenKelas() {
     }
   }
 
-  // HAPUS KELAS
   async function deleteKelas(id) {
     const yakin = confirm("Yakin ingin menghapus kelas ini?");
 
@@ -143,60 +159,60 @@ export default function ManajemenKelas() {
       }
 
       await loadData();
-
       alert(result.message);
     } catch (err) {
       alert(err.message || "Gagal menghapus kelas");
     }
   }
 
-  const menu = [
-    ["Dashboard", "/admin"],
-    ["Manajemen Kelas", "/admin/kelas"],
-    ["Manajemen Siswa", "/admin/siswa"],
-    ["Manajemen Guru", "/admin/guru"],
-    ["Manajemen Mapel", "/admin/mapel"],
-    ["Manajemen Kepsek", "/admin/kepsek"],
-    ["Manajemen Kurikulum", "/admin/kurikulum"],
-  ];
-
   return (
-    <div className="min-h-screen bg-[#f5f5f5] flex">
-
+    <div className="min-h-screen bg-[#F7F7FC] flex">
       {/* SIDEBAR */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-[101] w-[140px] bg-[#08003d] text-white flex flex-col shrink-0 transition-transform duration-300 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        className={`fixed lg:sticky top-0 left-0 z-[101] w-[210px] h-screen bg-[#08003D] text-white flex flex-col shrink-0 transition-transform duration-300 ${
+          sidebarOpen
+            ? "translate-x-0"
+            : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        <div className="h-[80px] flex items-center justify-center text-center">
-          <h2 className="font-bold italic text-sm leading-5">
+        <div className="px-7 pt-9 pb-8">
+          <h2 className="font-bold italic text-xl leading-6">
             EduLearn
             <br />
             Platform
           </h2>
         </div>
 
-        <nav className="px-3 flex-1 space-y-1">
-          {menu.map(([name, link], i) => (
-            <a
-              key={link}
-              href={link}
-              onClick={() => setSidebarOpen(false)}
-              className={`block text-center text-[10px] py-2 px-1 ${
-                i === 1
-                  ? "bg-[#3925ed]"
-                  : "hover:bg-[#21136e]"
-              }`}
-            >
-              {name}
-            </a>
-          ))}
+        <nav className="px-3 space-y-2 flex-1">
+          {menu.map((item) => {
+            const Icon = item.icon;
+            const active = item.link === "/admin/kelas";
+
+            return (
+              <a
+                key={item.link}
+                href={item.link}
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center gap-3 px-3 py-3 rounded-md text-xs transition ${
+                  active
+                    ? "bg-[#3925ED] text-white"
+                    : "text-white/80 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{item.name}</span>
+              </a>
+            );
+          })}
         </nav>
 
-        <div className="px-5 pb-12">
-          <div className="border-t border-gray-500 pt-3">
-            <a href="/login" className="text-[10px]">
+        {/* LOGOUT TANPA IKON */}
+        <div className="mt-auto px-5 pb-8">
+          <div className="border-t border-white/20 pt-4">
+            <a
+              href="/login"
+              className="block px-3 py-3 rounded-md text-xs text-white/80 hover:bg-white/10 hover:text-white transition"
+            >
               Logout
             </a>
           </div>
@@ -213,28 +229,26 @@ export default function ManajemenKelas() {
         />
       )}
 
-      {/* CONTENT */}
-      <main className="flex-1 min-w-0 bg-white">
-
-        {/* HEADER - DISESUAIKAN DENGAN ROLE GURU GENERATE NILAI */}
-        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
-
+      {/* MAIN CONTENT */}
+      <div className="flex-1 min-w-0">
+        {/* HEADER */}
+        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 lg:px-10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg text-[#171044]"
+              className="lg:hidden p-2 rounded-lg text-[#171044] hover:bg-gray-100"
               aria-label="Buka menu"
             >
-              <Menu size={21} />
+              <Menu size={22} />
             </button>
 
             <div>
-              <h2 className="text-2xl font-bold text-[#171044]">
+              <h2 className="text-xl md:text-2xl font-bold text-[#171044]">
                 Manajemen Kelas
               </h2>
 
-              <p className="text-xs md:text-[13px] text-gray-400 mt-1">
+              <p className="text-xs md:text-sm text-gray-500 mt-1">
                 Kelola semua data kelas yang ada di sekolah.
               </p>
             </div>
@@ -250,139 +264,141 @@ export default function ManajemenKelas() {
               <p className="text-sm font-bold text-[#171044]">
                 Administrator
               </p>
-
-              <p className="text-xs text-gray-500">
-                Administrator
-              </p>
+              <p className="text-xs text-gray-500">Administrator</p>
             </div>
           </div>
         </header>
 
-        <div className="p-5 md:p-8">
-
-          {/* ERROR */}
+        {/* CONTENT */}
+        <main className="bg-[#F7F7FC] p-5 md:p-8 lg:p-10">
           {error && (
-            <div className="mb-4 p-3 bg-red-100 text-red-700 text-xs">
+            <div className="bg-red-50 border border-red-200 text-red-700 p-4 text-sm mb-6 rounded-lg">
               {error}
             </div>
           )}
 
-          {/* BUTTON TAMBAH DI ATAS TABEL */}
-          <div className="mb-3 flex justify-end">
+          {/* TOMBOL TAMBAH */}
+          <div className="mb-5 flex justify-end">
             <button
               type="button"
               onClick={openAdd}
-              className="bg-[#3925ed] text-white px-5 py-2 text-xs hover:bg-[#2818c9]"
+              className="bg-[#3925ED] text-white px-5 py-2.5 text-sm rounded-lg hover:bg-[#2818c9] transition"
             >
               + Tambah Kelas
             </button>
           </div>
 
-          {/* TABLE */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[650px] border-collapse text-center">
-              <thead>
-                <tr className="bg-[#dfa9e9] text-black text-xs">
-                  <th className="p-3">No</th>
-                  <th className="p-3">Nama Kelas</th>
-                  <th className="p-3">Tingkat</th>
-                  <th className="p-3">Wali Kelas</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Aksi</th>
-                </tr>
-              </thead>
+          {/* CARD DATA KELAS */}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-5 py-5 border-b border-gray-100">
+              <h3 className="text-base font-bold text-[#171044]">
+                Data Kelas
+              </h3>
 
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="p-8 text-sm">
-                      Memuat data MongoDB...
-                    </td>
+              <p className="text-xs text-gray-500 mt-1">
+                Daftar seluruh kelas yang terdaftar di Edulearn.
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[650px] border-collapse text-left">
+                <thead>
+                  <tr className="bg-[#F5F1FA] text-[#171044] text-xs">
+                    <th className="py-4 px-5 font-semibold text-center">No</th>
+                    <th className="py-4 px-4 font-semibold">Nama Kelas</th>
+                    <th className="py-4 px-4 font-semibold">Tingkat</th>
+                    <th className="py-4 px-4 font-semibold">Wali Kelas</th>
+                    <th className="py-4 px-4 font-semibold text-center">Status</th>
+                    <th className="py-4 px-4 font-semibold text-center">Aksi</th>
                   </tr>
-                ) : kelas.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="p-8 text-sm">
-                      Belum ada data kelas.
-                    </td>
-                  </tr>
-                ) : (
-                  kelas.map((item, index) => (
-                    <tr
-                      key={item._id}
-                      className="bg-[#e4b9eb] border-b border-[#a88cae] text-[10px] text-black"
-                    >
-                      <td className="p-3">
-                        {index + 1}
-                      </td>
+                </thead>
 
-                      <td className="p-3">
-                        {item.namaKelas}
-                      </td>
-
-                      <td className="p-3">
-                        {item.tingkat}
-                      </td>
-
-                      <td className="p-3">
-                        {item.waliKelas?.name || "Tidak tersedia"}
-                      </td>
-
-                      <td className="p-3">
-                        <span
-                          className={`px-2 py-1 ${
-                            item.status === "Aktif"
-                              ? "bg-[#9cf2b3] text-green-800"
-                              : "bg-red-200 text-red-800"
-                          }`}
-                        >
-                          {item.status || "Aktif"}
-                        </span>
-                      </td>
-
-                      <td className="p-3">
-                        <div className="flex justify-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(item)}
-                            title="Edit"
-                            className="bg-white w-6 h-6 hover:bg-gray-200"
-                          >
-                            <span className="text-black">✎</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => deleteKelas(item._id)}
-                            title="Hapus"
-                            className="bg-white w-6 h-6 hover:bg-red-100"
-                          >
-                            <span className="text-gray-600">▤</span>
-                          </button>
-                        </div>
+                <tbody className="text-sm text-gray-700">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 text-center text-gray-500">
+                        Memuat data MongoDB...
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : kelas.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 text-center text-gray-500">
+                        Belum ada data kelas.
+                      </td>
+                    </tr>
+                  ) : (
+                    kelas.map((item, index) => (
+                      <tr
+                        key={item._id}
+                        className="border-b border-gray-100 hover:bg-[#FAF9FD] transition"
+                      >
+                        <td className="py-4 px-5 text-center">{index + 1}</td>
+
+                        <td className="py-4 px-4 font-medium text-[#171044]">
+                          {item.namaKelas}
+                        </td>
+
+                        <td className="py-4 px-4">{item.tingkat}</td>
+
+                        <td className="py-4 px-4">
+                          {item.waliKelas?.name || "Tidak tersedia"}
+                        </td>
+
+                        <td className="py-4 px-4 text-center">
+                          <span
+                            className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                              item.status === "Aktif"
+                                ? "bg-green-50 text-green-700"
+                                : "bg-red-50 text-red-600"
+                            }`}
+                          >
+                            {item.status || "Aktif"}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          <div className="flex justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(item)}
+                              title="Edit kelas"
+                              className="p-2 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition"
+                            >
+                              <Pencil size={15} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => deleteKelas(item._id)}
+                              title="Hapus kelas"
+                              className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {/* MODAL FORM */}
           {showForm && (
-            <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-[110] bg-black/40 flex items-center justify-center p-4">
               <form
                 onSubmit={saveKelas}
-                className="bg-white w-full max-w-md p-6 shadow-xl"
+                className="bg-white w-full max-w-md max-h-[90vh] overflow-y-auto p-6 rounded-xl shadow-xl"
               >
-                <h2 className="font-bold text-lg mb-5">
+                <h2 className="font-bold text-lg text-[#171044] mb-5">
                   {editing ? "Edit Kelas" : "Tambah Kelas"}
                 </h2>
 
                 <div className="space-y-4">
-
-                  {/* NAMA KELAS */}
                   <div>
-                    <label className="block text-xs mb-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
                       Nama Kelas
                     </label>
 
@@ -397,13 +413,12 @@ export default function ManajemenKelas() {
                         })
                       }
                       placeholder="Masukkan nama kelas"
-                      className="w-full border p-2 text-sm"
+                      className="w-full border border-gray-200 rounded-lg p-3 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
                     />
                   </div>
 
-                  {/* TINGKAT */}
                   <div>
-                    <label className="block text-xs mb-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
                       Tingkat
                     </label>
 
@@ -416,7 +431,7 @@ export default function ManajemenKelas() {
                           tingkat: e.target.value,
                         })
                       }
-                      className="w-full border p-2 text-sm"
+                      className="w-full border border-gray-200 rounded-lg p-3 text-sm outline-none focus:border-[#3925ED]"
                     >
                       <option value="">Pilih tingkat</option>
                       <option value="X">X</option>
@@ -425,9 +440,8 @@ export default function ManajemenKelas() {
                     </select>
                   </div>
 
-                  {/* WALI KELAS */}
                   <div>
-                    <label className="block text-xs mb-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
                       Wali Kelas
                     </label>
 
@@ -440,7 +454,7 @@ export default function ManajemenKelas() {
                           waliKelas: e.target.value,
                         })
                       }
-                      className="w-full border p-2 text-sm"
+                      className="w-full border border-gray-200 rounded-lg p-3 text-sm outline-none focus:border-[#3925ED]"
                     >
                       <option value="">Pilih wali kelas</option>
 
@@ -452,15 +466,14 @@ export default function ManajemenKelas() {
                     </select>
 
                     {guru.length === 0 && (
-                      <p className="text-red-600 text-xs mt-1">
+                      <p className="text-red-600 text-xs mt-2">
                         Belum ada akun Guru di database.
                       </p>
                     )}
                   </div>
 
-                  {/* STATUS */}
                   <div>
-                    <label className="block text-xs mb-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
                       Status
                     </label>
 
@@ -472,7 +485,7 @@ export default function ManajemenKelas() {
                           status: e.target.value,
                         })
                       }
-                      className="w-full border p-2 text-sm"
+                      className="w-full border border-gray-200 rounded-lg p-3 text-sm outline-none focus:border-[#3925ED]"
                     >
                       <option value="Aktif">Aktif</option>
                       <option value="Nonaktif">Nonaktif</option>
@@ -480,8 +493,7 @@ export default function ManajemenKelas() {
                   </div>
                 </div>
 
-                {/* BUTTON MODAL */}
-                <div className="flex justify-end gap-2 mt-6">
+                <div className="flex justify-end gap-3 mt-7">
                   <button
                     type="button"
                     onClick={() => {
@@ -490,7 +502,7 @@ export default function ManajemenKelas() {
                       setEditing(null);
                       setError("");
                     }}
-                    className="px-4 py-2 border text-xs"
+                    className="px-5 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50"
                   >
                     Batal
                   </button>
@@ -498,7 +510,7 @@ export default function ManajemenKelas() {
                   <button
                     type="submit"
                     disabled={saving || guru.length === 0}
-                    className="px-4 py-2 bg-[#3925ed] text-white text-xs disabled:opacity-50"
+                    className="px-5 py-2.5 bg-[#3925ED] text-white rounded-lg text-sm hover:bg-[#2818c9] disabled:opacity-50"
                   >
                     {saving ? "Menyimpan..." : "Simpan"}
                   </button>
@@ -506,9 +518,8 @@ export default function ManajemenKelas() {
               </form>
             </div>
           )}
-
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
