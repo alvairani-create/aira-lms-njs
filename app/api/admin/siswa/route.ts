@@ -1,12 +1,13 @@
-
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 
 import { connectDB } from "@/lib/mongodb";
 import { verifyAdminToken } from "@/lib/admin-session";
 
 import Siswa from "@/models/siswa";
+import User from "@/models/user";
 import Kelas from "@/models/kelas";
 import Aktivitas from "@/models/aktivitas";
 
@@ -15,11 +16,10 @@ export const runtime = "nodejs";
 async function checkAdmin() {
   const cookieStore = await cookies();
   const token = cookieStore.get("admin_session")?.value;
-
   return !!(token && verifyAdminToken(token));
 }
 
-// GET: AMBIL DATA SISWA DAN KELAS
+// GET DATA SISWA
 export async function GET() {
   try {
     if (!(await checkAdmin())) {
@@ -36,14 +36,29 @@ export async function GET() {
       Kelas.find().select("namaKelas tingkat status").lean(),
     ]);
 
+    const akunSiswa = await User.find({
+      role: "MURID",
+      siswa: { $in: dataSiswa.map((item) => item._id) },
+    })
+      .select("username siswa")
+      .lean();
+
+    const akunMap = new Map(
+      akunSiswa.map((akun) => [String(akun.siswa), akun])
+    );
+
     const siswa = dataSiswa.map((item) => {
       const kelasData = dataKelas.find(
         (k) => String(k._id) === String(item.kelas)
       );
 
+      const akun = akunMap.get(String(item._id));
+
       return {
         ...item,
         kelas: kelasData?.namaKelas || "",
+        username: akun?.username ?? "",
+        punyaAkun: !!akun,
       };
     });
 
@@ -62,8 +77,11 @@ export async function GET() {
   }
 }
 
-// POST: TAMBAH SISWA
+// POST TAMBAH SISWA DAN AKUN LOGIN
 export async function POST(request: Request) {
+  let siswaId: mongoose.Types.ObjectId | null = null;
+  let userId: mongoose.Types.ObjectId | null = null;
+
   try {
     if (!(await checkAdmin())) {
       return NextResponse.json(
@@ -76,24 +94,27 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
-    const nis = body.nis;
-    const nama = body.nama;
-    const kelas = body.kelas;
+    const nis = String(body.nis || "").trim();
+    const nama = String(body.nama || "").trim();
+    const kelas = String(body.kelas || "").trim();
+
+    // Username disimpan persis seperti yang diketik.
+    const username = String(body.username ?? "");
+
+    const password = String(body.password || "");
     const jenisKelamin = body.jenisKelamin;
     const status = body.status || "Aktif";
 
-    // VALIDASI DATA
     if (
-      typeof nis !== "string" ||
-      !nis.trim() ||
-      typeof nama !== "string" ||
-      !nama.trim() ||
-      typeof kelas !== "string" ||
-      !kelas.trim() ||
-      typeof jenisKelamin !== "string"
+      !nis ||
+      !nama ||
+      !kelas ||
+      username.length === 0 ||
+      !password ||
+      !jenisKelamin
     ) {
       return NextResponse.json(
-        { message: "Semua data wajib diisi" },
+        { message: "Semua data dan akun login wajib diisi" },
         { status: 400 }
       );
     }
@@ -112,10 +133,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // CARI KELAS BERDASARKAN NAMA
-    const kelasData = await Kelas.findOne({
-      namaKelas: kelas.trim(),
-    });
+    const kelasData = await Kelas.findOne({ namaKelas: kelas });
 
     if (!kelasData) {
       return NextResponse.json(
@@ -124,46 +142,95 @@ export async function POST(request: Request) {
       );
     }
 
-    // CEK NIS DUPLIKAT
-    const existing = await Siswa.findOne({
-      nis: nis.trim(),
-    });
+    // Email internal dibuat otomatis dan tidak bergantung pada username.
+    const email = `${new mongoose.Types.ObjectId()}@murid.edulearn.local`;
 
-    if (existing) {
+    const [existingSiswa, existingUser] = await Promise.all([
+      Siswa.findOne({ nis }),
+      User.findOne({ username }),
+    ]);
+
+    if (existingSiswa) {
       return NextResponse.json(
         { message: "NIS sudah digunakan" },
         { status: 409 }
       );
     }
 
-    // SIMPAN SISWA
+    if (existingUser) {
+      return NextResponse.json(
+        { message: "Username sudah digunakan akun lain" },
+        { status: 409 }
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     const newSiswa = await Siswa.create({
-      nis: nis.trim(),
-      nama: nama.trim(),
+      nis,
+      nama,
       kelas: kelasData._id,
       jenisKelamin,
       status,
     });
 
-    // CATAT AKTIVITAS
+    siswaId = newSiswa._id;
+
+    const newUser = await User.create({
+      name: nama,
+      username,
+      email,
+      password: hashedPassword,
+      role: "MURID",
+      siswa: newSiswa._id,
+      status,
+    });
+
+    userId = newUser._id;
+
+    newSiswa.akun = newUser._id;
+    await newSiswa.save();
+
     await Aktivitas.create({
       nama: "Manajemen Siswa",
       tindakan: "Tambah",
-      deskripsi: `Admin menambahkan siswa ${nama.trim()} ke kelas ${kelasData.namaKelas}.`,
+      deskripsi: `Admin menambahkan siswa ${nama} ke kelas ${kelasData.namaKelas}.`,
     });
 
     return NextResponse.json(
       {
-        message: "Siswa berhasil ditambahkan",
+        message: "Siswa dan akun login berhasil dibuat",
         siswa: {
           ...newSiswa.toObject(),
           kelas: kelasData.namaKelas,
+          username,
+          punyaAkun: true,
         },
       },
       { status: 201 }
     );
   } catch (error: unknown) {
     console.error("POST Siswa Error:", error);
+
+    if (userId) {
+      await User.findByIdAndDelete(userId).catch(() => null);
+    }
+
+    if (siswaId) {
+      await Siswa.findByIdAndDelete(siswaId).catch(() => null);
+    }
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      return NextResponse.json(
+        { message: "NIS atau username sudah digunakan" },
+        { status: 409 }
+      );
+    }
 
     if (error instanceof mongoose.Error.ValidationError) {
       return NextResponse.json(
@@ -175,20 +242,8 @@ export async function POST(request: Request) {
       );
     }
 
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === 11000
-    ) {
-      return NextResponse.json(
-        { message: "NIS sudah digunakan" },
-        { status: 409 }
-      );
-    }
-
     return NextResponse.json(
-      { message: "Gagal menambahkan siswa" },
+      { message: "Gagal menambahkan siswa dan akun login" },
       { status: 500 }
     );
   }

@@ -47,41 +47,16 @@ export async function PUT(
 
     const body = await request.json();
 
-    const nip = String(body.nip || "").trim();
-    const nama = String(body.nama || "").trim();
-    const username = String(body.username || "").trim().toLowerCase();
-    const email = String(body.email || "").trim().toLowerCase();
-    const mapelId = String(body.mapel || "").trim();
+    const nip = String(body.nip ?? "").trim();
+    const nama = String(body.nama ?? "").trim();
+    const username = String(body.username ?? "");
+    const mapelId = String(body.mapel ?? "").trim();
     const status = body.status;
-    const password = String(body.password || "");
+    const password = String(body.password ?? "");
 
-    if (!nip || !nama || !username || !email || !mapelId) {
+    if (!nip || !nama || username.length === 0 || !mapelId) {
       return NextResponse.json(
         { message: "Data guru wajib diisi" },
-        { status: 400 }
-      );
-    }
-
-    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
-      return NextResponse.json(
-        {
-          message:
-            "Username harus 3-30 karakter dan hanya boleh menggunakan huruf kecil, angka, titik, garis bawah, atau strip.",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json(
-        { message: "Format email tidak valid" },
-        { status: 400 }
-      );
-    }
-
-    if (password && password.length < 6) {
-      return NextResponse.json(
-        { message: "Password minimal 6 karakter" },
         { status: 400 }
       );
     }
@@ -112,17 +87,18 @@ export async function PUT(
       );
     }
 
-    const [
-      nipExists,
-      usernameExists,
-      emailExists,
-      selectedMapel,
-    ] = await Promise.all([
-      User.findOne({ nip, _id: { $ne: id } }),
-      User.findOne({ username, _id: { $ne: id } }),
-      User.findOne({ email, _id: { $ne: id } }),
-      Mapel.findById(mapelId),
-    ]);
+    const [nipExists, usernameExists, selectedMapel] =
+      await Promise.all([
+        User.findOne({
+          nip,
+          _id: { $ne: id },
+        }),
+        User.findOne({
+          username,
+          _id: { $ne: id },
+        }),
+        Mapel.findById(mapelId),
+      ]);
 
     if (nipExists) {
       return NextResponse.json(
@@ -138,39 +114,28 @@ export async function PUT(
       );
     }
 
-    if (emailExists) {
-      return NextResponse.json(
-        { message: "Email sudah digunakan akun lain" },
-        { status: 409 }
-      );
-    }
-
     if (!selectedMapel || selectedMapel.status !== "Aktif") {
       return NextResponse.json(
-        {
-          message:
-            "Mata pelajaran tidak ditemukan atau nonaktif",
-        },
+        { message: "Mata pelajaran tidak ditemukan atau nonaktif" },
         { status: 400 }
       );
     }
 
-    // PERBARUI DATA GURU
     guru.nip = nip;
     guru.name = nama;
     guru.username = username;
-    guru.email = email;
     guru.mapel = selectedMapel._id;
     guru.status = status as "Aktif" | "Nonaktif";
 
-    // Password hanya diperbarui jika diisi
-    if (password) {
+    // Password hanya diganti jika kolom diisi
+    // Tidak ada batasan jumlah karakter
+    if (password !== "") {
       guru.password = await bcrypt.hash(password, 10);
     }
 
+    // Email internal tidak diubah
     await guru.save();
 
-    // CATAT AKTIVITAS EDIT GURU
     await Aktivitas.create({
       nama: "Manajemen Guru",
       tindakan: "Edit",
@@ -178,7 +143,7 @@ export async function PUT(
     });
 
     const updatedGuru = await User.findById(id)
-      .select("-password")
+      .select("-password -email")
       .populate("mapel", "kodeMapel namaMapel")
       .lean();
 
@@ -188,6 +153,18 @@ export async function PUT(
     });
   } catch (error) {
     console.error("PUT Guru Error:", error);
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      return NextResponse.json(
+        { message: "NIP atau username sudah digunakan" },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json(
       { message: "Gagal memperbarui data guru" },
@@ -249,7 +226,6 @@ export async function DELETE(
 
     await User.findByIdAndDelete(id);
 
-    // CATAT AKTIVITAS HAPUS GURU
     await Aktivitas.create({
       nama: "Manajemen Guru",
       tindakan: "Hapus",

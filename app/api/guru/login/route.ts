@@ -13,27 +13,21 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
-    // Bisa menerima username maupun email
-    const identifier = String(
-      body.username || body.email || ""
-    ).trim().toLowerCase();
+    // Ambil username tanpa mengubah huruf besar, kecil, atau spasi
+    const username = String(body.username ?? "");
+    const password = String(body.password ?? "");
 
-    const password = String(body.password || "");
-
-    if (!identifier || !password) {
+    if (!username || !password) {
       return NextResponse.json(
         { message: "Username dan password wajib diisi" },
         { status: 400 }
       );
     }
 
-    // Cari akun Guru berdasarkan username atau email
+    // Cari akun Guru berdasarkan username
     const user = await User.findOne({
+      username,
       role: "GURU",
-      $or: [
-        { username: identifier },
-        { email: identifier },
-      ],
     });
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
@@ -59,7 +53,6 @@ export async function POST(request: Request) {
         id: user._id,
         name: user.name,
         username: user.username,
-        email: user.email,
         role: user.role,
       },
     });

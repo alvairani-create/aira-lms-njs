@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Menu } from "lucide-react";
 
 const initialForm = {
   namaKelas: "",
@@ -19,6 +20,7 @@ export default function ManajemenKelas() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // AMBIL DATA MONGODB
   async function loadData() {
@@ -162,7 +164,11 @@ export default function ManajemenKelas() {
     <div className="min-h-screen bg-[#f5f5f5] flex">
 
       {/* SIDEBAR */}
-      <aside className="w-[140px] bg-[#08003d] text-white flex flex-col shrink-0">
+      <aside
+        className={`fixed lg:static inset-y-0 left-0 z-[101] w-[140px] bg-[#08003d] text-white flex flex-col shrink-0 transition-transform duration-300 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        }`}
+      >
         <div className="h-[80px] flex items-center justify-center text-center">
           <h2 className="font-bold italic text-sm leading-5">
             EduLearn
@@ -176,6 +182,7 @@ export default function ManajemenKelas() {
             <a
               key={link}
               href={link}
+              onClick={() => setSidebarOpen(false)}
               className={`block text-center text-[10px] py-2 px-1 ${
                 i === 1
                   ? "bg-[#3925ed]"
@@ -196,280 +203,311 @@ export default function ManajemenKelas() {
         </div>
       </aside>
 
+      {/* OVERLAY MOBILE */}
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Tutup menu"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-[100] bg-black/40 lg:hidden"
+        />
+      )}
+
       {/* CONTENT */}
-      <main className="flex-1 min-w-0 bg-white p-5 md:p-7">
+      <main className="flex-1 min-w-0 bg-white">
 
-        {/* HEADER */}
-        <header className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-xl font-bold text-black">
-              Manajemen Kelas
-            </h1>
+        {/* HEADER - DISESUAIKAN DENGAN ROLE GURU GENERATE NILAI */}
+        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
 
-            <p className="text-[10px] mt-1">
-              Kelola semua data kelas yang ada di sekolah.
-            </p>
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-[#171044]"
+              aria-label="Buka menu"
+            >
+              <Menu size={21} />
+            </button>
+
+            <div>
+              <h2 className="text-2xl font-bold text-[#171044]">
+                Manajemen Kelas
+              </h2>
+
+              <p className="text-xs md:text-[13px] text-gray-400 mt-1">
+                Kelola semua data kelas yang ada di sekolah.
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-[#b41c0b] flex items-center justify-center text-white font-bold">
+          {/* PROFIL ADMIN */}
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
               A
             </div>
 
-            <div className="text-[10px]">
-              <p className="font-bold">Administrator</p>
-              <p>Administrator</p>
+            <div className="hidden sm:block">
+              <p className="text-sm font-bold text-[#171044]">
+                Administrator
+              </p>
+
+              <p className="text-xs text-gray-500">
+                Administrator
+              </p>
             </div>
           </div>
         </header>
 
-        {/* ERROR */}
-        {error && (
-          <div className="mb-4 p-3 bg-red-100 text-red-700 text-xs">
-            {error}
+        <div className="p-5 md:p-8">
+
+          {/* ERROR */}
+          {error && (
+            <div className="mb-4 p-3 bg-red-100 text-red-700 text-xs">
+              {error}
+            </div>
+          )}
+
+          {/* BUTTON TAMBAH DI ATAS TABEL */}
+          <div className="mb-3 flex justify-end">
+            <button
+              type="button"
+              onClick={openAdd}
+              className="bg-[#3925ed] text-white px-5 py-2 text-xs hover:bg-[#2818c9]"
+            >
+              + Tambah Kelas
+            </button>
           </div>
-        )}
 
-        {/* BUTTON TAMBAH DI ATAS TABEL */}
-        <div className="mb-3 flex justify-end">
-          <button
-            type="button"
-            onClick={openAdd}
-            className="bg-[#3925ed] text-white px-5 py-2 text-xs hover:bg-[#2818c9]"
-          >
-            + Tambah Kelas
-          </button>
-        </div>
-
-        {/* TABLE */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[650px] border-collapse text-center">
-            <thead>
-              <tr className="bg-[#dfa9e9] text-black text-xs">
-                <th className="p-3">No</th>
-                <th className="p-3">Nama Kelas</th>
-                <th className="p-3">Tingkat</th>
-                <th className="p-3">Wali Kelas</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Aksi</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="p-8 text-sm">
-                    Memuat data MongoDB...
-                  </td>
+          {/* TABLE */}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[650px] border-collapse text-center">
+              <thead>
+                <tr className="bg-[#dfa9e9] text-black text-xs">
+                  <th className="p-3">No</th>
+                  <th className="p-3">Nama Kelas</th>
+                  <th className="p-3">Tingkat</th>
+                  <th className="p-3">Wali Kelas</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Aksi</th>
                 </tr>
-              ) : kelas.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="p-8 text-sm">
-                    Belum ada data kelas.
-                  </td>
-                </tr>
-              ) : (
-                kelas.map((item, index) => (
-                  <tr
-                    key={item._id}
-                    className="bg-[#e4b9eb] border-b border-[#a88cae] text-[10px] text-black"
-                  >
-                    <td className="p-3">
-                      {index + 1}
-                    </td>
+              </thead>
 
-                    <td className="p-3">
-                      {item.namaKelas}
-                    </td>
-
-                    <td className="p-3">
-                      {item.tingkat}
-                    </td>
-
-                    <td className="p-3">
-                      {item.waliKelas?.name || "Tidak tersedia"}
-                    </td>
-
-                    <td className="p-3">
-                      <span
-                        className={`px-2 py-1 ${
-                          item.status === "Aktif"
-                            ? "bg-[#9cf2b3] text-green-800"
-                            : "bg-red-200 text-red-800"
-                        }`}
-                      >
-                        {item.status || "Aktif"}
-                      </span>
-                    </td>
-
-                    <td className="p-3">
-                      <div className="flex justify-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(item)}
-                          title="Edit"
-                          className="bg-white w-6 h-6 hover:bg-gray-200"
-                        >
-                          <span className="text-black">✎</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => deleteKelas(item._id)}
-                          title="Hapus"
-                          className="bg-white w-6 h-6 hover:bg-red-100"
-                        >
-                          <span className="text-gray-600">▤</span>
-                        </button>
-                      </div>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-sm">
+                      Memuat data MongoDB...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : kelas.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-sm">
+                      Belum ada data kelas.
+                    </td>
+                  </tr>
+                ) : (
+                  kelas.map((item, index) => (
+                    <tr
+                      key={item._id}
+                      className="bg-[#e4b9eb] border-b border-[#a88cae] text-[10px] text-black"
+                    >
+                      <td className="p-3">
+                        {index + 1}
+                      </td>
 
-        {/* MODAL FORM */}
-        {showForm && (
-          <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-            <form
-              onSubmit={saveKelas}
-              className="bg-white w-full max-w-md p-6 shadow-xl"
-            >
-              <h2 className="font-bold text-lg mb-5">
-                {editing ? "Edit Kelas" : "Tambah Kelas"}
-              </h2>
+                      <td className="p-3">
+                        {item.namaKelas}
+                      </td>
 
-              <div className="space-y-4">
+                      <td className="p-3">
+                        {item.tingkat}
+                      </td>
 
-                {/* NAMA KELAS */}
-                <div>
-                  <label className="block text-xs mb-2">
-                    Nama Kelas
-                  </label>
+                      <td className="p-3">
+                        {item.waliKelas?.name || "Tidak tersedia"}
+                      </td>
 
-                  <input
-                    type="text"
-                    required
-                    value={form.namaKelas ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        namaKelas: e.target.value,
-                      })
-                    }
-                    placeholder="Masukkan nama kelas"
-                    className="w-full border p-2 text-sm"
-                  />
-                </div>
+                      <td className="p-3">
+                        <span
+                          className={`px-2 py-1 ${
+                            item.status === "Aktif"
+                              ? "bg-[#9cf2b3] text-green-800"
+                              : "bg-red-200 text-red-800"
+                          }`}
+                        >
+                          {item.status || "Aktif"}
+                        </span>
+                      </td>
 
-                {/* TINGKAT */}
-                <div>
-                  <label className="block text-xs mb-2">
-                    Tingkat
-                  </label>
+                      <td className="p-3">
+                        <div className="flex justify-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(item)}
+                            title="Edit"
+                            className="bg-white w-6 h-6 hover:bg-gray-200"
+                          >
+                            <span className="text-black">✎</span>
+                          </button>
 
-                  <select
-                    required
-                    value={form.tingkat ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        tingkat: e.target.value,
-                      })
-                    }
-                    className="w-full border p-2 text-sm"
-                  >
-                    <option value="">Pilih tingkat</option>
-                    <option value="X">X</option>
-                    <option value="XI">XI</option>
-                    <option value="XII">XII</option>
-                  </select>
-                </div>
-
-                {/* WALI KELAS */}
-                <div>
-                  <label className="block text-xs mb-2">
-                    Wali Kelas
-                  </label>
-
-                  <select
-                    required
-                    value={form.waliKelas ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        waliKelas: e.target.value,
-                      })
-                    }
-                    className="w-full border p-2 text-sm"
-                  >
-                    <option value="">Pilih wali kelas</option>
-
-                    {guru.map((item) => (
-                      <option key={item._id} value={item._id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  {guru.length === 0 && (
-                    <p className="text-red-600 text-xs mt-1">
-                      Belum ada akun Guru di database.
-                    </p>
-                  )}
-                </div>
-
-                {/* STATUS */}
-                <div>
-                  <label className="block text-xs mb-2">
-                    Status
-                  </label>
-
-                  <select
-                    value={form.status ?? "Aktif"}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        status: e.target.value,
-                      })
-                    }
-                    className="w-full border p-2 text-sm"
-                  >
-                    <option value="Aktif">Aktif</option>
-                    <option value="Nonaktif">Nonaktif</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* BUTTON MODAL */}
-              <div className="flex justify-end gap-2 mt-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForm(false);
-                    setForm({ ...initialForm });
-                    setEditing(null);
-                    setError("");
-                  }}
-                  className="px-4 py-2 border text-xs"
-                >
-                  Batal
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving || guru.length === 0}
-                  className="px-4 py-2 bg-[#3925ed] text-white text-xs disabled:opacity-50"
-                >
-                  {saving ? "Menyimpan..." : "Simpan"}
-                </button>
-              </div>
-            </form>
+                          <button
+                            type="button"
+                            onClick={() => deleteKelas(item._id)}
+                            title="Hapus"
+                            className="bg-white w-6 h-6 hover:bg-red-100"
+                          >
+                            <span className="text-gray-600">▤</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
 
+          {/* MODAL FORM */}
+          {showForm && (
+            <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+              <form
+                onSubmit={saveKelas}
+                className="bg-white w-full max-w-md p-6 shadow-xl"
+              >
+                <h2 className="font-bold text-lg mb-5">
+                  {editing ? "Edit Kelas" : "Tambah Kelas"}
+                </h2>
+
+                <div className="space-y-4">
+
+                  {/* NAMA KELAS */}
+                  <div>
+                    <label className="block text-xs mb-2">
+                      Nama Kelas
+                    </label>
+
+                    <input
+                      type="text"
+                      required
+                      value={form.namaKelas ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          namaKelas: e.target.value,
+                        })
+                      }
+                      placeholder="Masukkan nama kelas"
+                      className="w-full border p-2 text-sm"
+                    />
+                  </div>
+
+                  {/* TINGKAT */}
+                  <div>
+                    <label className="block text-xs mb-2">
+                      Tingkat
+                    </label>
+
+                    <select
+                      required
+                      value={form.tingkat ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          tingkat: e.target.value,
+                        })
+                      }
+                      className="w-full border p-2 text-sm"
+                    >
+                      <option value="">Pilih tingkat</option>
+                      <option value="X">X</option>
+                      <option value="XI">XI</option>
+                      <option value="XII">XII</option>
+                    </select>
+                  </div>
+
+                  {/* WALI KELAS */}
+                  <div>
+                    <label className="block text-xs mb-2">
+                      Wali Kelas
+                    </label>
+
+                    <select
+                      required
+                      value={form.waliKelas ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          waliKelas: e.target.value,
+                        })
+                      }
+                      className="w-full border p-2 text-sm"
+                    >
+                      <option value="">Pilih wali kelas</option>
+
+                      {guru.map((item) => (
+                        <option key={item._id} value={item._id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    {guru.length === 0 && (
+                      <p className="text-red-600 text-xs mt-1">
+                        Belum ada akun Guru di database.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* STATUS */}
+                  <div>
+                    <label className="block text-xs mb-2">
+                      Status
+                    </label>
+
+                    <select
+                      value={form.status ?? "Aktif"}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          status: e.target.value,
+                        })
+                      }
+                      className="w-full border p-2 text-sm"
+                    >
+                      <option value="Aktif">Aktif</option>
+                      <option value="Nonaktif">Nonaktif</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* BUTTON MODAL */}
+                <div className="flex justify-end gap-2 mt-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForm(false);
+                      setForm({ ...initialForm });
+                      setEditing(null);
+                      setError("");
+                    }}
+                    className="px-4 py-2 border text-xs"
+                  >
+                    Batal
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={saving || guru.length === 0}
+                    className="px-4 py-2 bg-[#3925ed] text-white text-xs disabled:opacity-50"
+                  >
+                    {saving ? "Menyimpan..." : "Simpan"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+        </div>
       </main>
     </div>
   );

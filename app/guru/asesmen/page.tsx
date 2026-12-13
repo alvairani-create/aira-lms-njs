@@ -584,9 +584,9 @@ export default function AsesmenGuruPage() {
     { label: "Dashboard", href: "/guru", icon: LayoutDashboard },
     { label: "Lihat Siswa & Kelas", href: "/guru/kelas", icon: Users },
     { label: "Asesmen", href: "/guru/asesmen", icon: ClipboardCheck },
-    { label: "Upload Materi", href: "/guru/materi", icon: BookOpen },
-    { label: "Tampilan Tugas", href: "/guru/tugas", icon: FileText },
-    { label: "Generate Nilai", href: "/guru/nilai", icon: GraduationCap },
+    { label: "Upload Materi", href: "/guru/upload-materi", icon: BookOpen },
+    { label: "Tampilan Tugas", href: "/guru/tampilan-tugas", icon: FileText },
+    { label: "Generate Nilai", href: "/guru/generate-nilai", icon: GraduationCap },
   ];
 
   const judulHalaman =
@@ -661,6 +661,7 @@ export default function AsesmenGuruPage() {
 
       {/* MAIN */}
       <div className="flex-1 min-w-0">
+        {/* HEADER - DISESUAIKAN DENGAN TAMPILAN TUGAS */}
         <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -671,9 +672,10 @@ export default function AsesmenGuruPage() {
             </button>
 
             <div>
-              <h2 className="text-xl md:text-[21px] font-bold text-[#171044]">
+              <h2 className="text-2xl font-bold text-[#171044]">
                 {judulHalaman}
               </h2>
+
               <p className="text-xs md:text-[13px] text-gray-400 mt-1">
                 Kelola asesmen dan tugas pembelajaran siswa.
               </p>
@@ -687,14 +689,15 @@ export default function AsesmenGuruPage() {
 
             <div className="hidden sm:block">
               <p className="text-sm font-bold text-[#171044]">
-                {guru?.name || "Memuat profil..."}
+                {guru?.name || "Guru"}
               </p>
+
               <p className="text-xs text-gray-500">Guru</p>
             </div>
           </div>
         </header>
 
-        <main className="p-5 md:p-8 lg:p-8">
+        <main className="p-5 md:p-8">
           {error && (
             <div className="mb-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
               <AlertCircle size={17} />
@@ -1255,7 +1258,7 @@ export default function AsesmenGuruPage() {
               )}
             </div>
           )}
-         
+
           {/* DETAIL TUGAS: INFORMASI TUGAS SAJA */}
           {mode === "DETAIL_TUGAS" && (
             <div>
@@ -1345,8 +1348,6 @@ export default function AsesmenGuruPage() {
             </div>
           )}
 
-
-         
           {/* DAFTAR UTAMA */}
           {mode === "LIST" && (
             <div className="space-y-7">
@@ -1729,7 +1730,6 @@ export default function AsesmenGuruPage() {
               </div>
             </div>
           )}
-
         </main>
       </div>
     </div>

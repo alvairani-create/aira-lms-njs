@@ -1,7 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+import { Menu, X } from "lucide-react";
 
 export default function ManajemenSiswa() {
   const [siswa, setSiswa] = useState([]);
@@ -12,6 +12,7 @@ export default function ManajemenSiswa() {
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const initialForm = {
     nis: "",
@@ -19,6 +20,8 @@ export default function ManajemenSiswa() {
     kelas: "",
     jenisKelamin: "",
     status: "Aktif",
+    username: "",
+    password: "",
   };
 
   const [form, setForm] = useState(initialForm);
@@ -61,11 +64,13 @@ export default function ManajemenSiswa() {
     setEditing(item);
 
     setForm({
-      nis: item.nis,
-      nama: item.nama,
+      nis: item.nis || "",
+      nama: item.nama || "",
       kelas: item.kelas || "",
-      jenisKelamin: item.jenisKelamin,
-      status: item.status,
+      jenisKelamin: item.jenisKelamin || "",
+      status: item.status || "Aktif",
+      username: item.username ?? "",
+      password: "",
     });
 
     setModal(true);
@@ -88,6 +93,7 @@ export default function ManajemenSiswa() {
     try {
       setSaving(true);
       setMessage("");
+      setError("");
 
       const url = editing
         ? `/api/admin/siswa/${editing._id}`
@@ -98,7 +104,10 @@ export default function ManajemenSiswa() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          username: form.username,
+        }),
       });
 
       const data = await response.json();
@@ -115,8 +124,8 @@ export default function ManajemenSiswa() {
 
       setMessage(
         editing
-          ? "Data siswa berhasil diperbarui"
-          : "Siswa berhasil ditambahkan"
+          ? "Data siswa dan akun berhasil diperbarui"
+          : "Siswa dan akun login berhasil ditambahkan"
       );
     } catch (err) {
       setMessage(err.message || "Terjadi kesalahan");
@@ -128,16 +137,15 @@ export default function ManajemenSiswa() {
   // HAPUS SISWA
   async function handleDelete(id) {
     const yakin = window.confirm(
-      "Apakah kamu yakin ingin menghapus data siswa ini?"
+      "Apakah kamu yakin ingin menghapus data siswa ini beserta akun loginnya?"
     );
 
     if (!yakin) return;
 
     try {
-      const response = await fetch(
-        `/api/admin/siswa/${id}`,
-        { method: "DELETE" }
-      );
+      const response = await fetch(`/api/admin/siswa/${id}`, {
+        method: "DELETE",
+      });
 
       const data = await response.json();
 
@@ -146,7 +154,7 @@ export default function ManajemenSiswa() {
       }
 
       await fetchData();
-      setMessage("Siswa berhasil dihapus");
+      setMessage("Siswa dan akun login berhasil dihapus");
     } catch (err) {
       setMessage(err.message || "Gagal menghapus siswa");
     }
@@ -154,27 +162,62 @@ export default function ManajemenSiswa() {
 
   return (
     <div className="admin-layout">
+      {/* OVERLAY SIDEBAR MOBILE */}
+      {sidebarOpen && (
+        <div
+          className="sidebar-overlay"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
       {/* SIDEBAR */}
-      <aside className="sidebar">
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           EduLearn
           <br />
           Platform
+
+          <button
+            type="button"
+            className="sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <nav>
-          <a href="/admin/dashboard">Dashboard</a>
-          <a href="/admin/kelas">Manajemen Kelas</a>
+          <a href="/admin/dashboard" onClick={() => setSidebarOpen(false)}>
+            Dashboard
+          </a>
 
-          <a href="/admin/siswa" className="active">
+          <a href="/admin/kelas" onClick={() => setSidebarOpen(false)}>
+            Manajemen Kelas
+          </a>
+
+          <a
+            href="/admin/siswa"
+            className="active"
+            onClick={() => setSidebarOpen(false)}
+          >
             Manajemen Siswa
           </a>
 
-          <a href="/admin/guru">Manajemen Guru</a>
-          <a href="/admin/mapel">Manajemen Mapel</a>
-          <a href="/admin/kepsek">Manajemen Kepsek</a>
-          <a href="/admin/kurikulum">Manajemen Kurikulum</a>
+          <a href="/admin/guru" onClick={() => setSidebarOpen(false)}>
+            Manajemen Guru
+          </a>
+
+          <a href="/admin/mapel" onClick={() => setSidebarOpen(false)}>
+            Manajemen Mapel
+          </a>
+
+          <a href="/admin/kepsek" onClick={() => setSidebarOpen(false)}>
+            Manajemen Kepsek
+          </a>
+
+          <a href="/admin/kurikulum" onClick={() => setSidebarOpen(false)}>
+            Manajemen Kurikulum
+          </a>
         </nav>
 
         <a href="/api/admin/logout" className="logout">
@@ -183,250 +226,282 @@ export default function ManajemenSiswa() {
       </aside>
 
       {/* KONTEN */}
-      <main className="main-content">
-
-        {/* HEADER - MENGIKUTI MANAJEMEN KELAS */}
+      <div className="main-content">
+        {/* HEADER */}
         <header className="topbar">
-          <div>
-            <h1>Manajemen Siswa</h1>
+          <div className="header-left">
+            <button
+              type="button"
+              className="menu-button"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <Menu size={21} />
+            </button>
 
-            <p>
-              Kelola semua data siswa yang terdaftar.
-            </p>
+            <div>
+              <h1>Manajemen Siswa</h1>
+              <p>Kelola semua data siswa yang terdaftar.</p>
+            </div>
           </div>
 
+          {/* PROFIL ADMIN */}
           <div className="profile">
             <div className="avatar">A</div>
 
             <div className="profile-info">
               <p className="profile-name">Administrator</p>
-              <p className="profile-role">Administrator</p>
+              <p className="profile-role">Admin</p>
             </div>
           </div>
         </header>
 
-        {/* PESAN */}
-        {message && (
-          <div className="notice">
-            {message}
+        <main className="page-content">
+          {/* PESAN */}
+          {message && (
+            <div className="notice">
+              {message}
+              <button onClick={() => setMessage("")}>×</button>
+            </div>
+          )}
 
-            <button onClick={() => setMessage("")}>
-              ×
+          {error && <div className="error-message">{error}</div>}
+
+          {/* TOMBOL TAMBAH */}
+          <div className="toolbar">
+            <button className="add-button" onClick={openAdd}>
+              + Tambah Siswa
             </button>
           </div>
-        )}
 
-        {error && (
-          <div className="error-message">
-            {error}
-          </div>
-        )}
-
-        {/* TOMBOL TAMBAH */}
-        <div className="toolbar">
-          <button
-            className="add-button"
-            onClick={openAdd}
-          >
-            + Tambah Siswa
-          </button>
-        </div>
-
-        {/* TABEL SISWA */}
-        <div className="table-wrapper">
-          <table>
-            <thead>
-              <tr>
-                <th>No</th>
-                <th>NIS</th>
-                <th>Nama</th>
-                <th>Kelas</th>
-                <th>Jenis Kelamin</th>
-                <th>Status</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
+          {/* TABEL SISWA */}
+          <div className="table-wrapper">
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan="7" className="empty">
-                    Memuat data siswa...
-                  </td>
+                  <th>No</th>
+                  <th>NIS</th>
+                  <th>Nama</th>
+                  <th>Username</th>
+                  <th>Kelas</th>
+                  <th>Jenis Kelamin</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
                 </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan="7" className="empty">
-                    Data gagal dimuat.
-                  </td>
-                </tr>
-              ) : siswa.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="empty">
-                    Belum ada data siswa.
-                  </td>
-                </tr>
-              ) : (
-                siswa.map((item, index) => (
-                  <tr key={item._id}>
-                    <td>{index + 1}</td>
-                    <td>{item.nis}</td>
-                    <td>{item.nama}</td>
-                    <td>{item.kelas || "-"}</td>
-                    <td>{item.jenisKelamin}</td>
+              </thead>
 
-                    <td>
-                      <span
-                        className={
-                          item.status === "Aktif"
-                            ? "status-active"
-                            : "status-inactive"
-                        }
-                      >
-                        {item.status}
-                      </span>
-                    </td>
-
-                    <td>
-                      <div className="actions">
-                        <button
-                          className="edit-button"
-                          title="Edit"
-                          onClick={() => openEdit(item)}
-                        >
-                          ✎
-                        </button>
-
-                        <button
-                          className="delete-button"
-                          title="Hapus"
-                          onClick={() => handleDelete(item._id)}
-                        >
-                          ▤
-                        </button>
-                      </div>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan="8" className="empty">
+                      Memuat data siswa...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : error ? (
+                  <tr>
+                    <td colSpan="8" className="empty">
+                      Data gagal dimuat.
+                    </td>
+                  </tr>
+                ) : siswa.length === 0 ? (
+                  <tr>
+                    <td colSpan="8" className="empty">
+                      Belum ada data siswa.
+                    </td>
+                  </tr>
+                ) : (
+                  siswa.map((item, index) => (
+                    <tr key={item._id}>
+                      <td>{index + 1}</td>
+                      <td>{item.nis}</td>
+                      <td>{item.nama}</td>
+                      <td>{item.username || "-"}</td>
+                      <td>{item.kelas || "-"}</td>
+                      <td>{item.jenisKelamin}</td>
 
-        {/* MODAL TAMBAH / EDIT */}
-        {modal && (
-          <div
-            className="modal-overlay"
-            onClick={() => !saving && setModal(false)}
-          >
+                      <td>
+                        <span
+                          className={
+                            item.status === "Aktif"
+                              ? "status-active"
+                              : "status-inactive"
+                          }
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="actions">
+                          <button
+                            className="edit-button"
+                            title="Edit"
+                            onClick={() => openEdit(item)}
+                          >
+                            ✎
+                          </button>
+
+                          <button
+                            className="delete-button"
+                            title="Hapus"
+                            onClick={() => handleDelete(item._id)}
+                          >
+                            ▤
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* MODAL TAMBAH / EDIT */}
+          {modal && (
             <div
-              className="modal-box"
-              onClick={(e) => e.stopPropagation()}
+              className="modal-overlay"
+              onClick={() => !saving && setModal(false)}
             >
-              <div className="modal-header">
-                <h2>
-                  {editing ? "Edit Data Siswa" : "Tambah Siswa"}
-                </h2>
+              <div
+                className="modal-box"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="modal-header">
+                  <h2>{editing ? "Edit Data Siswa" : "Tambah Siswa"}</h2>
 
-                <button
-                  onClick={() => setModal(false)}
-                  disabled={saving}
-                >
-                  ×
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmit}>
-
-                <label>NIS</label>
-                <input
-                  name="nis"
-                  value={form.nis}
-                  onChange={handleChange}
-                  placeholder="Masukkan NIS"
-                  required
-                />
-
-                <label>Nama Siswa</label>
-                <input
-                  name="nama"
-                  value={form.nama}
-                  onChange={handleChange}
-                  placeholder="Masukkan nama siswa"
-                  required
-                />
-
-                <label>Kelas</label>
-                <select
-                  name="kelas"
-                  value={form.kelas}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="">Pilih Kelas</option>
-
-                  {kelas.map((item) => (
-                    <option
-                      key={item._id}
-                      value={item.namaKelas}
-                    >
-                      {item.namaKelas}
-                    </option>
-                  ))}
-                </select>
-
-                <label>Jenis Kelamin</label>
-                <select
-                  name="jenisKelamin"
-                  value={form.jenisKelamin}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="">Pilih Jenis Kelamin</option>
-                  <option value="Laki-laki">Laki-laki</option>
-                  <option value="Perempuan">Perempuan</option>
-                </select>
-
-                <label>Status</label>
-                <select
-                  name="status"
-                  value={form.status}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="Aktif">Aktif</option>
-                  <option value="Nonaktif">Nonaktif</option>
-                </select>
-
-                <div className="modal-actions">
                   <button
-                    type="button"
-                    className="cancel-button"
                     onClick={() => setModal(false)}
                     disabled={saving}
                   >
-                    Batal
-                  </button>
-
-                  <button
-                    type="submit"
-                    className="save-button"
-                    disabled={saving}
-                  >
-                    {saving
-                      ? "Menyimpan..."
-                      : editing
-                        ? "Simpan Perubahan"
-                        : "Tambah Siswa"}
+                    ×
                   </button>
                 </div>
 
-              </form>
-            </div>
-          </div>
-        )}
+                <form onSubmit={handleSubmit}>
+                  <label>NIS</label>
+                  <input
+                    name="nis"
+                    value={form.nis}
+                    onChange={handleChange}
+                    placeholder="Masukkan NIS"
+                    required
+                  />
 
-      </main>
+                  <label>Nama Siswa</label>
+                  <input
+                    name="nama"
+                    value={form.nama}
+                    onChange={handleChange}
+                    placeholder="Masukkan nama siswa"
+                    required
+                  />
+
+                  <label>Kelas</label>
+                  <select
+                    name="kelas"
+                    value={form.kelas}
+                    onChange={handleChange}
+                    required
+                  >
+                    <option value="">Pilih Kelas</option>
+
+                    {kelas.map((item) => (
+                      <option key={item._id} value={item.namaKelas}>
+                        {item.namaKelas}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label>Jenis Kelamin</label>
+                  <select
+                    name="jenisKelamin"
+                    value={form.jenisKelamin}
+                    onChange={handleChange}
+                    required
+                  >
+                    <option value="">Pilih Jenis Kelamin</option>
+                    <option value="Laki-laki">Laki-laki</option>
+                    <option value="Perempuan">Perempuan</option>
+                  </select>
+
+                  <label>Status</label>
+                  <select
+                    name="status"
+                    value={form.status}
+                    onChange={handleChange}
+                    required
+                  >
+                    <option value="Aktif">Aktif</option>
+                    <option value="Nonaktif">Nonaktif</option>
+                  </select>
+
+                  {/* AKUN LOGIN SISWA */}
+                  <div className="account-divider">
+                    <span>Akun Login Siswa</span>
+                  </div>
+
+                  <label>Username</label>
+                  <input
+                    type="text"
+                    name="username"
+                    value={form.username}
+                    onChange={handleChange}
+                    placeholder="Buat username siswa"
+                    autoComplete="off"
+                    required
+                  />
+
+                  <label>
+                    Password {editing ? "(Opsional)" : ""}
+                  </label>
+                  <input
+                    type="password"
+                    name="password"
+                    value={form.password}
+                    onChange={handleChange}
+                    placeholder={
+                      editing
+                        ? "Kosongkan jika tidak ingin mengganti password"
+                        : "Buat password untuk akun siswa"
+                    }
+                    autoComplete="new-password"
+                    required={!editing}
+                  />
+
+                  <div className="password-info">
+                    {editing
+                      ? "Isi password hanya jika ingin mengganti password siswa."
+                      : "Username dan password ini akan digunakan siswa untuk login."}
+                  </div>
+
+                  <div className="modal-actions">
+                    <button
+                      type="button"
+                      className="cancel-button"
+                      onClick={() => setModal(false)}
+                      disabled={saving}
+                    >
+                      Batal
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="save-button"
+                      disabled={saving}
+                    >
+                      {saving
+                        ? "Menyimpan..."
+                        : editing
+                          ? "Simpan Perubahan"
+                          : "Tambah Siswa"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
 
       <style jsx>{`
         * {
@@ -441,7 +516,6 @@ export default function ManajemenSiswa() {
           font-family: Arial, sans-serif;
         }
 
-        /* SIDEBAR */
         .sidebar {
           width: 140px;
           min-width: 140px;
@@ -451,6 +525,7 @@ export default function ManajemenSiswa() {
           display: flex;
           flex-direction: column;
           min-height: 100vh;
+          flex-shrink: 0;
         }
 
         .brand {
@@ -463,6 +538,11 @@ export default function ManajemenSiswa() {
           font-style: italic;
           text-align: center;
           line-height: 20px;
+          position: relative;
+        }
+
+        .sidebar-close {
+          display: none;
         }
 
         nav {
@@ -494,71 +574,99 @@ export default function ManajemenSiswa() {
           padding: 15px 8px 48px;
         }
 
-        /* KONTEN */
+        .sidebar-overlay {
+          display: none;
+        }
+
         .main-content {
           flex: 1;
           min-width: 0;
-          padding: 20px 28px;
           background: white;
         }
 
-        /* HEADER */
         .topbar {
+          min-height: 90px;
+          background: white;
+          border-bottom: 1px solid #f3f4f6;
+          padding: 0 20px;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 32px;
+          gap: 16px;
+        }
+
+        .header-left {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-width: 0;
+        }
+
+        .menu-button {
+          display: none;
+          padding: 8px;
+          border: none;
+          border-radius: 8px;
+          background: transparent;
+          color: #171044;
+          cursor: pointer;
         }
 
         .topbar h1 {
-          font-size: 20px;
+          font-size: 24px;
           font-weight: bold;
-          color: black;
+          color: #171044;
           margin: 0;
         }
 
-        .topbar > div:first-child p {
-          font-size: 10px;
+        .header-left > div > p {
+          font-size: 13px;
           margin-top: 4px;
-          color: black;
+          color: #9ca3af;
         }
 
-        /* PROFIL ADMIN - SAMA DENGAN MANAJEMEN KELAS */
         .profile {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 12px;
+          flex-shrink: 0;
         }
 
         .avatar {
-          width: 28px;
-          height: 28px;
+          width: 40px;
+          height: 40px;
           border-radius: 50%;
-          background: #b41c0b;
+          background: #e9b9e9;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: white;
+          color: #3925ed;
           font-weight: bold;
-          font-size: 14px;
+          font-size: 16px;
           flex-shrink: 0;
         }
 
         .profile-info {
-          font-size: 10px;
-          color: black;
+          font-size: 12px;
+          color: #171044;
         }
 
         .profile-name {
+          font-size: 14px;
           font-weight: bold;
           margin: 0;
         }
 
         .profile-role {
-          margin: 0;
+          font-size: 12px;
+          color: #6b7280;
+          margin-top: 3px;
         }
 
-        /* PESAN */
+        .page-content {
+          padding: 20px 28px;
+        }
+
         .notice,
         .error-message {
           padding: 11px;
@@ -585,7 +693,6 @@ export default function ManajemenSiswa() {
           color: #a00000;
         }
 
-        /* TOMBOL TAMBAH */
         .toolbar {
           display: flex;
           justify-content: flex-end;
@@ -601,7 +708,6 @@ export default function ManajemenSiswa() {
           cursor: pointer;
         }
 
-        /* TABEL */
         .table-wrapper {
           width: 100%;
           overflow-x: auto;
@@ -679,7 +785,6 @@ export default function ManajemenSiswa() {
           color: #555;
         }
 
-        /* MODAL */
         .modal-overlay {
           position: fixed;
           inset: 0;
@@ -740,6 +845,32 @@ export default function ManajemenSiswa() {
           font-size: 12px;
           background: white;
           color: #222;
+          width: 100%;
+        }
+
+        .account-divider {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-top: 13px;
+          margin-bottom: 3px;
+          color: #3925ed;
+          font-size: 12px;
+          font-weight: bold;
+        }
+
+        .account-divider::after {
+          content: "";
+          flex: 1;
+          height: 1px;
+          background: #ddd;
+        }
+
+        .password-info {
+          font-size: 10px;
+          color: #777;
+          line-height: 1.5;
+          margin-top: -3px;
         }
 
         .modal-actions {
@@ -771,38 +902,89 @@ export default function ManajemenSiswa() {
           cursor: not-allowed;
         }
 
-        /* RESPONSIVE */
-        @media (max-width: 650px) {
+        @media (max-width: 1023px) {
           .sidebar {
-            width: 105px;
-            min-width: 105px;
-            padding: 0 6px;
+            position: fixed;
+            inset: 0 auto 0 0;
+            z-index: 50;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
           }
 
-          .main-content {
-            padding: 18px 12px;
+          .sidebar.sidebar-open {
+            transform: translateX(0);
           }
 
+          .sidebar-close {
+            display: block;
+            position: absolute;
+            right: 5px;
+            top: 8px;
+            padding: 4px;
+            color: white;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+          }
+
+          .sidebar-overlay {
+            display: block;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 40;
+          }
+
+          .menu-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+        }
+
+        @media (max-width: 650px) {
           .topbar {
-            align-items: flex-start;
-            gap: 10px;
+            padding: 0 14px;
+            gap: 8px;
           }
 
           .topbar h1 {
             font-size: 20px;
           }
 
+          .header-left > div > p {
+            font-size: 11px;
+          }
+
           .profile {
-            gap: 5px;
+            gap: 7px;
           }
 
           .avatar {
-            width: 28px;
-            height: 28px;
+            width: 36px;
+            height: 36px;
           }
 
+          .profile-name {
+            font-size: 12px;
+          }
+
+          .profile-role {
+            font-size: 10px;
+          }
+
+          .page-content {
+            padding: 18px 12px;
+          }
+        }
+
+        @media (max-width: 420px) {
           .profile-info {
-            font-size: 9px;
+            display: none;
+          }
+
+          .topbar h1 {
+            font-size: 18px;
           }
         }
       `}</style>

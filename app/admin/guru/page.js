@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Menu } from "lucide-react";
 
 export default function ManajemenGuru() {
   const [guru, setGuru] = useState([]);
@@ -19,7 +20,6 @@ export default function ManajemenGuru() {
     nama: "",
     username: "",
     mapel: "",
-    email: "",
     password: "",
     status: "Aktif",
   };
@@ -79,9 +79,8 @@ export default function ManajemenGuru() {
     setForm({
       nip: item.nip || "",
       nama: item.name || "",
-      username: item.username || "",
+      username: item.username ?? "",
       mapel: item.mapel?._id || "",
-      email: item.email || "",
       password: "",
       status: item.status || "Aktif",
     });
@@ -95,6 +94,15 @@ export default function ManajemenGuru() {
     setModal(false);
     setEditId(null);
     setForm(initialForm);
+  }
+
+  function handleChange(e) {
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   }
 
   async function handleSubmit(e) {
@@ -124,10 +132,9 @@ export default function ManajemenGuru() {
         throw new Error(result.message || "Gagal menyimpan data");
       }
 
-      setSuccess(result.message);
       closeModal();
-
       await loadData();
+      setSuccess(result.message || "Data guru berhasil disimpan");
     } catch (err) {
       setError(err.message || "Gagal menyimpan data");
     } finally {
@@ -157,8 +164,8 @@ export default function ManajemenGuru() {
         throw new Error(result.message || "Gagal menghapus guru");
       }
 
-      setSuccess(result.message);
       await loadData();
+      setSuccess(result.message);
     } catch (err) {
       setError(err.message || "Gagal menghapus guru");
     }
@@ -166,10 +173,8 @@ export default function ManajemenGuru() {
 
   return (
     <div className="min-h-screen flex bg-white text-black">
-
       {/* SIDEBAR */}
       <aside className="w-[140px] min-h-screen bg-[#08003d] text-white flex flex-col shrink-0">
-
         <div className="h-[80px] flex items-center justify-center text-center">
           <h2 className="font-bold italic text-sm leading-5">
             EduLearn
@@ -201,181 +206,165 @@ export default function ManajemenGuru() {
             </a>
           </div>
         </div>
-
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 min-w-0 p-5 md:p-7">
-
+      <div className="flex-1 min-w-0">
         {/* HEADER */}
-        <header className="flex justify-between items-center mb-10">
+        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="lg:hidden p-2 rounded-lg text-[#171044]"
+            >
+              <Menu size={21} />
+            </button>
 
-          <div>
-            <h1 className="text-xl font-bold">
-              Manajemen Guru
-            </h1>
+            <div>
+              <h2 className="text-2xl font-bold text-[#171044]">
+                Manajemen Guru
+              </h2>
 
-            <p className="text-[10px] text-gray-600 mt-1">
-              Kelola semua data guru dari tenaga pendidik.
-            </p>
+              <p className="text-xs md:text-[13px] text-gray-400 mt-1">
+                Kelola semua data guru dari tenaga pendidik.
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-[#b41c0b] text-white flex items-center justify-center font-bold text-xs">
+          {/* PROFIL ADMIN */}
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
               A
             </div>
 
-            <div className="text-[10px]">
-              <p className="font-bold">Administrator</p>
-              <p className="text-gray-500">Administrator</p>
+            <div className="hidden sm:block">
+              <p className="text-sm font-bold text-[#171044]">
+                Administrator
+              </p>
+              <p className="text-xs text-gray-500">Admin</p>
             </div>
           </div>
-
         </header>
 
-        {/* NOTIFIKASI */}
-        {error && (
-          <div className="bg-red-100 text-red-700 p-3 text-xs mb-4 rounded">
-            {error}
+        <main className="p-5 md:p-8">
+          {/* NOTIFIKASI */}
+          {error && (
+            <div className="bg-red-100 text-red-700 p-3 text-xs mb-4 rounded">
+              {error}
+            </div>
+          )}
+
+          {success && (
+            <div className="bg-green-100 text-green-700 p-3 text-xs mb-4 rounded">
+              {success}
+            </div>
+          )}
+
+          {/* ACTION */}
+          <div className="flex justify-end mb-5">
+            <button
+              onClick={openTambah}
+              className="bg-[#3925ed] hover:bg-[#2717c9] text-white text-xs px-5 py-2.5"
+            >
+              + Tambah Guru
+            </button>
           </div>
-        )}
 
-        {success && (
-          <div className="bg-green-100 text-green-700 p-3 text-xs mb-4 rounded">
-            {success}
-          </div>
-        )}
-
-        {/* ACTION */}
-        <div className="flex justify-end mb-5">
-          <button
-            onClick={openTambah}
-            className="bg-[#3925ed] hover:bg-[#2717c9] text-white text-xs px-5 py-2.5"
-          >
-            + Tambah Guru
-          </button>
-        </div>
-
-        {/* TABEL GURU */}
-        <div className="w-full overflow-x-auto">
-
-          <table className="w-full min-w-[850px] border-collapse text-center">
-
-            <thead>
-              <tr className="bg-[#dfaee8] text-black text-xs">
-                <th className="py-4 px-2">No</th>
-                <th className="py-4 px-2">NIP</th>
-                <th className="py-4 px-2">Nama</th>
-                <th className="py-4 px-2">Username</th>
-                <th className="py-4 px-2">Mapel</th>
-                <th className="py-4 px-2">Email</th>
-                <th className="py-4 px-2">Status</th>
-                <th className="py-4 px-2">Aksi</th>
-              </tr>
-            </thead>
-
-            <tbody>
-
-              {loading ? (
-                <tr>
-                  <td colSpan="8" className="bg-[#e7c2ed] py-8 text-xs">
-                    Memuat data guru...
-                  </td>
+          {/* TABEL GURU */}
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[750px] border-collapse text-center">
+              <thead>
+                <tr className="bg-[#dfaee8] text-black text-xs">
+                  <th className="py-4 px-2">No</th>
+                  <th className="py-4 px-2">NIP</th>
+                  <th className="py-4 px-2">Nama</th>
+                  <th className="py-4 px-2">Username</th>
+                  <th className="py-4 px-2">Mapel</th>
+                  <th className="py-4 px-2">Status</th>
+                  <th className="py-4 px-2">Aksi</th>
                 </tr>
-              ) : guru.length === 0 ? (
-                <tr>
-                  <td colSpan="8" className="bg-[#e7c2ed] py-8 text-xs">
-                    Belum ada data guru.
-                  </td>
-                </tr>
-              ) : (
-                guru.map((item, index) => (
-                  <tr
-                    key={item._id}
-                    className="bg-[#e7c2ed] border-b border-gray-400 text-[10px]"
-                  >
-                    <td className="py-4 px-2">
-                      {index + 1}
-                    </td>
+              </thead>
 
-                    <td className="py-4 px-2">
-                      {item.nip || "-"}
-                    </td>
-
-                    <td className="py-4 px-2">
-                      {item.name}
-                    </td>
-
-                    <td className="py-4 px-2">
-                      {item.username || "-"}
-                    </td>
-
-                    <td className="py-4 px-2">
-                      {item.mapel?.namaMapel || "-"}
-                    </td>
-
-                    <td className="py-4 px-2">
-                      {item.email}
-                    </td>
-
-                    <td className="py-4 px-2">
-                      <span
-                        className={`px-3 py-1 ${
-                          item.status === "Aktif"
-                            ? "bg-[#a5e9b7] text-green-800"
-                            : "bg-red-200 text-red-700"
-                        }`}
-                      >
-                        {item.status || "Aktif"}
-                      </span>
-                    </td>
-
-                    <td className="py-4 px-2">
-                      <div className="flex justify-center gap-3">
-
-                        <button
-                          onClick={() => openEdit(item)}
-                          title="Edit guru"
-                          className="bg-white border border-gray-300 px-2 py-1 hover:bg-gray-100"
-                        >
-                          ✎
-                        </button>
-
-                        <button
-                          onClick={() => handleDelete(item._id)}
-                          title="Hapus guru"
-                          className="bg-white border border-gray-300 px-2 py-1 hover:bg-red-100"
-                        >
-                          🗑
-                        </button>
-
-                      </div>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" className="bg-[#e7c2ed] py-8 text-xs">
+                      Memuat data guru...
                     </td>
                   </tr>
-                ))
-              )}
+                ) : guru.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="bg-[#e7c2ed] py-8 text-xs">
+                      Belum ada data guru.
+                    </td>
+                  </tr>
+                ) : (
+                  guru.map((item, index) => (
+                    <tr
+                      key={item._id}
+                      className="bg-[#e7c2ed] border-b border-gray-400 text-[10px]"
+                    >
+                      <td className="py-4 px-2">{index + 1}</td>
+                      <td className="py-4 px-2">{item.nip || "-"}</td>
+                      <td className="py-4 px-2">{item.name}</td>
+                      <td className="py-4 px-2">{item.username || "-"}</td>
+                      <td className="py-4 px-2">
+                        {item.mapel?.namaMapel || "-"}
+                      </td>
 
-            </tbody>
+                      <td className="py-4 px-2">
+                        <span
+                          className={`px-3 py-1 ${
+                            item.status === "Aktif"
+                              ? "bg-[#a5e9b7] text-green-800"
+                              : "bg-red-200 text-red-700"
+                          }`}
+                        >
+                          {item.status || "Aktif"}
+                        </span>
+                      </td>
 
-          </table>
+                      <td className="py-4 px-2">
+                        <div className="flex justify-center gap-3">
+                          <button
+                            onClick={() => openEdit(item)}
+                            title="Edit guru"
+                            className="bg-white border border-gray-300 px-2 py-1 hover:bg-gray-100"
+                          >
+                            ✎
+                          </button>
 
-        </div>
-
-      </main>
+                          <button
+                            onClick={() => handleDelete(item._id)}
+                            title="Hapus guru"
+                            className="bg-white border border-gray-300 px-2 py-1 hover:bg-red-100"
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </main>
+      </div>
 
       {/* MODAL TAMBAH / EDIT */}
       {modal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-
           <div className="bg-white w-full max-w-[430px] max-h-[90vh] overflow-y-auto rounded-md p-6">
-
             <div className="flex justify-between items-center mb-6">
               <h2 className="font-bold text-lg">
                 {editId ? "Edit Guru" : "Tambah Guru"}
               </h2>
 
               <button
+                type="button"
                 onClick={closeModal}
+                disabled={saving}
                 className="text-xl"
               >
                 ×
@@ -383,7 +372,6 @@ export default function ManajemenGuru() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-
               {/* NIP */}
               <div>
                 <label className="block text-xs font-semibold mb-2">
@@ -392,10 +380,9 @@ export default function ManajemenGuru() {
 
                 <input
                   type="text"
+                  name="nip"
                   value={form.nip}
-                  onChange={(e) =>
-                    setForm({ ...form, nip: e.target.value })
-                  }
+                  onChange={handleChange}
                   required
                   className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                   placeholder="Masukkan NIP"
@@ -410,42 +397,13 @@ export default function ManajemenGuru() {
 
                 <input
                   type="text"
+                  name="nama"
                   value={form.nama}
-                  onChange={(e) =>
-                    setForm({ ...form, nama: e.target.value })
-                  }
+                  onChange={handleChange}
                   required
                   className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                   placeholder="Masukkan nama guru"
                 />
-              </div>
-
-              {/* USERNAME */}
-              <div>
-                <label className="block text-xs font-semibold mb-2">
-                  Username Login
-                </label>
-
-                <input
-                  type="text"
-                  value={form.username}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      username: e.target.value.toLowerCase(),
-                    })
-                  }
-                  required
-                  minLength={3}
-                  maxLength={30}
-                  pattern="[a-z0-9._-]+"
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
-                  placeholder="Contoh: jasmine"
-                />
-
-                <p className="text-[10px] text-gray-500 mt-1">
-                  Gunakan 3-30 karakter: huruf kecil, angka, titik, garis bawah, atau tanda minus.
-                </p>
               </div>
 
               {/* MAPEL */}
@@ -455,10 +413,9 @@ export default function ManajemenGuru() {
                 </label>
 
                 <select
+                  name="mapel"
                   value={form.mapel}
-                  onChange={(e) =>
-                    setForm({ ...form, mapel: e.target.value })
-                  }
+                  onChange={handleChange}
                   required
                   className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                 >
@@ -473,46 +430,10 @@ export default function ManajemenGuru() {
 
                 {mapel.length === 0 && (
                   <p className="text-red-600 text-[10px] mt-2">
-                    Belum ada mata pelajaran aktif. Tambahkan data melalui Manajemen Mapel terlebih dahulu.
+                    Belum ada mata pelajaran aktif. Tambahkan data melalui
+                    Manajemen Mapel terlebih dahulu.
                   </p>
                 )}
-              </div>
-
-              {/* EMAIL */}
-              <div>
-                <label className="block text-xs font-semibold mb-2">
-                  Email
-                </label>
-
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) =>
-                    setForm({ ...form, email: e.target.value })
-                  }
-                  required
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
-                  placeholder="Masukkan email"
-                />
-              </div>
-
-              {/* PASSWORD */}
-              <div>
-                <label className="block text-xs font-semibold mb-2">
-                  Password {editId && "(Kosongkan jika tidak diubah)"}
-                </label>
-
-                <input
-                  type="password"
-                  value={form.password}
-                  onChange={(e) =>
-                    setForm({ ...form, password: e.target.value })
-                  }
-                  required={!editId}
-                  minLength={editId ? undefined : 6}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
-                  placeholder="Masukkan password"
-                />
               </div>
 
               {/* STATUS */}
@@ -522,10 +443,9 @@ export default function ManajemenGuru() {
                 </label>
 
                 <select
+                  name="status"
                   value={form.status}
-                  onChange={(e) =>
-                    setForm({ ...form, status: e.target.value })
-                  }
+                  onChange={handleChange}
                   className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                 >
                   <option value="Aktif">Aktif</option>
@@ -533,12 +453,66 @@ export default function ManajemenGuru() {
                 </select>
               </div>
 
+              {/* AKUN LOGIN */}
+              <div className="flex items-center gap-3 pt-3">
+                <span className="text-xs font-bold text-[#3925ed] whitespace-nowrap">
+                  Akun Login Guru
+                </span>
+                <div className="h-px bg-gray-300 flex-1" />
+              </div>
+
+              {/* USERNAME */}
+              <div>
+                <label className="block text-xs font-semibold mb-2">
+                  Username
+                </label>
+
+                <input
+                  type="text"
+                  name="username"
+                  value={form.username}
+                  onChange={handleChange}
+                  required
+                  autoComplete="off"
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                  placeholder="Buat username guru"
+                />
+              </div>
+
+              {/* PASSWORD */}
+              <div>
+                <label className="block text-xs font-semibold mb-2">
+                  Password {editId && "(Opsional)"}
+                </label>
+
+                <input
+                  type="password"
+                  name="password"
+                  value={form.password}
+                  onChange={handleChange}
+                  required={!editId}
+                  autoComplete="new-password"
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                  placeholder={
+                    editId
+                      ? "Kosongkan jika tidak ingin mengganti password"
+                      : "Buat password untuk akun guru"
+                  }
+                />
+
+                <p className="text-[10px] text-gray-500 mt-1">
+                  {editId
+                    ? "Isi password hanya jika ingin mengganti password guru."
+                    : "Username dan password ini akan digunakan guru untuk login."}
+                </p>
+              </div>
+
               {/* BUTTON */}
               <div className="flex justify-end gap-3 pt-3">
-
                 <button
                   type="button"
                   onClick={closeModal}
+                  disabled={saving}
                   className="bg-gray-200 px-5 py-2 text-xs"
                 >
                   Batal
@@ -546,7 +520,7 @@ export default function ManajemenGuru() {
 
                 <button
                   type="submit"
-                  disabled={saving || (!editId && mapel.length === 0)}
+                  disabled={saving || mapel.length === 0}
                   className="bg-[#3925ed] text-white px-5 py-2 text-xs disabled:opacity-50"
                 >
                   {saving
@@ -555,15 +529,11 @@ export default function ManajemenGuru() {
                       ? "Simpan Perubahan"
                       : "Tambah Guru"}
                 </button>
-
               </div>
-
             </form>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }

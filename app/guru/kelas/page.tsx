@@ -111,14 +111,13 @@ export default function GuruKelasPage() {
     { name: "Dashboard", icon: LayoutDashboard, href: "/guru" },
     { name: "Lihat Siswa & Kelas", icon: Users, href: "/guru/kelas" },
     { name: "Asesmen", icon: ClipboardCheck, href: "/guru/asesmen" },
-    { name: "Upload Materi", icon: BookOpen, href: "/guru/materi" },
-    { name: "Tampilan Tugas", icon: FileText, href: "/guru/tugas" },
-    { name: "Generate Nilai", icon: GraduationCap, href: "/guru/nilai" },
+    { name: "Upload Materi", icon: BookOpen, href: "/guru/upload-materi" },
+    { name: "Tampilan Tugas", icon: FileText, href: "/guru/tampilan-tugas" },
+    { name: "Generate Nilai", icon: GraduationCap, href: "/guru/generate-nilai" },
   ];
 
   return (
     <div className="min-h-screen bg-[#F7F7FC] flex">
-
       {/* SIDEBAR */}
       <aside
         className={`fixed lg:static inset-y-0 left-0 z-40 w-[210px] bg-[#08003D] text-white flex flex-col transition-transform duration-300 ${
@@ -181,33 +180,32 @@ export default function GuruKelasPage() {
       )}
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 min-w-0">
-
-        {/* HEADER */}
+      <div className="flex-1 min-w-0">
+        {/* HEADER - SAMA DENGAN TAMPILAN TUGAS */}
         <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
-
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-2 rounded-lg text-[#171044]"
               onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-[#171044]"
             >
               <Menu size={21} />
             </button>
 
             <div>
-              <h2 className="text-xl md:text-[21px] font-bold text-[#171044]">
+              <h2 className="text-2xl font-bold text-[#171044]">
                 Lihat Siswa & Kelas
               </h2>
+
               <p className="text-xs md:text-[13px] text-gray-400 mt-1">
                 Informasi kelas dan daftar siswa yang diampu
               </p>
             </div>
           </div>
 
-          {/* PROFIL GURU - SAMA DENGAN DASHBOARD */}
+          {/* PROFIL GURU */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
-              {guru?.name?.charAt(0).toUpperCase() || "G"}
+              {guru?.name?.charAt(0)?.toUpperCase() || "G"}
             </div>
 
             <div className="hidden sm:block">
@@ -219,9 +217,7 @@ export default function GuruKelasPage() {
           </div>
         </header>
 
-        {/* ISI HALAMAN */}
-        <div className="p-5 md:p-8 lg:p-8">
-
+        <main className="p-5 md:p-8">
           {/* ERROR */}
           {error && (
             <div className="mb-5 p-3 rounded-lg bg-red-50 text-red-600 text-sm">
@@ -231,7 +227,6 @@ export default function GuruKelasPage() {
 
           {/* DAFTAR KELAS DAN TABEL SISWA */}
           <div className="grid grid-cols-1 xl:grid-cols-[235px_minmax(0,1fr)] gap-5">
-
             {/* DAFTAR KELAS */}
             <section className="bg-white shadow-sm rounded-lg p-4">
               <h3 className="font-bold text-[#171044] mb-4">
@@ -279,7 +274,6 @@ export default function GuruKelasPage() {
 
             {/* TABEL SISWA */}
             <section className="bg-white shadow-sm rounded-lg p-4 min-w-0">
-
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
                   <h3 className="font-bold text-[#171044]">
@@ -370,8 +364,8 @@ export default function GuruKelasPage() {
               </div>
             </section>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

@@ -1,12 +1,12 @@
-
 import mongoose, { Schema, Document } from "mongoose";
 
 export interface ISiswa extends Document {
   nis: string;
   nama: string;
-  kelas: string;
+  kelas: mongoose.Types.ObjectId;
   jenisKelamin: "Laki-laki" | "Perempuan";
   status: "Aktif" | "Nonaktif";
+  akun?: mongoose.Types.ObjectId;
 }
 
 const SiswaSchema = new Schema<ISiswa>(
@@ -25,9 +25,9 @@ const SiswaSchema = new Schema<ISiswa>(
     },
 
     kelas: {
-      type: String,
+      type: Schema.Types.ObjectId,
+      ref: "Kelas",
       required: true,
-      trim: true,
     },
 
     jenisKelamin: {
@@ -40,6 +40,12 @@ const SiswaSchema = new Schema<ISiswa>(
       type: String,
       enum: ["Aktif", "Nonaktif"],
       default: "Aktif",
+    },
+
+    akun: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
   },
   {

@@ -36,18 +36,45 @@ export default function LoginPage() {
 
       let response = await fetch("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
       });
 
       let data = await parseResponse(response);
 
-      // Jika bukan akun Admin, coba login Guru
+      // COBA LOGIN GURU
       if (!response.ok && response.status === 401) {
         response = await fetch("/api/guru/login", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            username: email.trim(),
+            email: email.trim(),
+            password,
+          }),
+        });
+
+        data = await parseResponse(response);
+      }
+
+      // COBA LOGIN SISWA
+      if (!response.ok && response.status === 401) {
+        response = await fetch("/api/murid/login", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            username: email.trim(),
+            password,
+          }),
         });
 
         data = await parseResponse(response);
@@ -125,7 +152,7 @@ export default function LoginPage() {
                 </label>
 
                 <input
-                  type="email"
+                  type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Masukkan username"

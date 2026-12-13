@@ -93,20 +93,24 @@ export default function GuruDashboard() {
     }
   }
 
+  // NAVIGASI SIDEBAR GURU
   function handleMenuClick(name: string) {
     setSidebarOpen(false);
 
-    if (name === "Dashboard") {
-      window.location.href = "/guru";
-      return;
-    }
+    const routes: Record<string, string> = {
+      Dashboard: "/guru",
+      "Lihat Siswa & Kelas": "/guru/kelas",
+      Asesmen: "/guru/asesmen",
+      "Upload Materi": "/guru/upload-materi",
+      "Tampilan Tugas": "/guru/tampilan-tugas",
+      "Generate Nilai": "/guru/generate-nilai",
+    };
 
-    if (name === "Lihat Siswa & Kelas") {
-      window.location.href = "/guru/kelas";
-      return;
-    }
+    const route = routes[name];
 
-    alert("Menu ini akan dibuat pada tahap berikutnya.");
+    if (route) {
+      window.location.href = route;
+    }
   }
 
   if (loading) {
@@ -188,7 +192,7 @@ export default function GuruDashboard() {
           })}
         </nav>
 
-        {/* LOGOUT - SESUAI DESAIN FIGMA */}
+        {/* LOGOUT */}
         <div className="mt-auto px-5 pb-8">
           <div className="border-t border-white/30 pt-5">
             <button
@@ -210,12 +214,13 @@ export default function GuruDashboard() {
       )}
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 min-w-0 p-5 md:p-8 lg:p-10">
-        <div className="flex items-center justify-between gap-4 mb-8">
+      <div className="flex-1 min-w-0">
+        {/* HEADER - DISESUAIKAN DENGAN TAMPILAN TUGAS */}
+        <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-2 rounded-lg bg-white shadow"
               onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-[#171044]"
             >
               <Menu size={21} />
             </button>
@@ -224,7 +229,8 @@ export default function GuruDashboard() {
               <h2 className="text-2xl font-bold text-[#171044]">
                 Dashboard
               </h2>
-              <p className="text-sm text-gray-500">
+
+              <p className="text-xs md:text-[13px] text-gray-400 mt-1">
                 Kelola kegiatan mengajar dan pantau perkembangan siswa Anda.
               </p>
             </div>
@@ -233,133 +239,135 @@ export default function GuruDashboard() {
           {/* PROFIL GURU */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
-              {guru.name.charAt(0).toUpperCase()}
+              {guru?.name?.charAt(0)?.toUpperCase() || "G"}
             </div>
 
             <div className="hidden sm:block">
               <p className="text-sm font-bold text-[#171044]">
-                {guru.name}
+                {guru?.name || "Guru"}
               </p>
               <p className="text-xs text-gray-500">Guru</p>
             </div>
           </div>
-        </div>
+        </header>
 
-        {/* STATISTICS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
-          <div className="bg-[#E7B1E9] p-5 rounded-lg">
-            <p className="text-sm text-[#352044]">
-              Kelas yang Diampu
-            </p>
-            <h3 className="text-3xl font-bold text-[#171044] mt-2">
-              {kelas.length}
-            </h3>
-            <p className="text-xs text-[#59415F]">Kelas</p>
-          </div>
-
-          <div className="bg-[#E7B1E9] p-5 rounded-lg">
-            <p className="text-sm text-[#352044]">
-              Jumlah Siswa
-            </p>
-            <h3 className="text-3xl font-bold text-[#171044] mt-2">
-              {totalSiswa}
-            </h3>
-            <p className="text-xs text-[#59415F]">
-              Siswa dari seluruh kelas
-            </p>
-          </div>
-
-          <div className="bg-[#E7B1E9] p-5 rounded-lg">
-            <p className="text-sm text-[#352044]">
-              Mata Pelajaran
-            </p>
-            <h3 className="text-lg font-bold text-[#171044] mt-2">
-              {guru.mapel?.namaMapel || "-"}
-            </h3>
-            <p className="text-xs text-[#59415F]">
-              {guru.mapel?.kodeMapel || "Belum ditentukan"}
-            </p>
-          </div>
-
-          <div className="bg-[#E7B1E9] p-5 rounded-lg">
-            <p className="text-sm text-[#352044]">
-              Tugas Aktif
-            </p>
-            <h3 className="text-3xl font-bold text-[#171044] mt-2">
-              -
-            </h3>
-            <p className="text-xs text-[#59415F]">
-              Belum terhubung
-            </p>
-          </div>
-        </div>
-
-        {/* LOWER CONTENT */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {/* KELAS YANG DIAMPU */}
-          <section className="bg-white rounded-lg shadow-sm overflow-hidden">
-            <div className="bg-[#AAB7F8] px-5 py-4 flex items-center gap-2">
-              <CalendarDays size={18} />
-              <h3 className="font-bold text-[#171044]">
+        <main className="p-5 md:p-8">
+          {/* STATISTICS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
+            <div className="bg-[#E7B1E9] p-5 rounded-lg">
+              <p className="text-sm text-[#352044]">
                 Kelas yang Diampu
+              </p>
+              <h3 className="text-3xl font-bold text-[#171044] mt-2">
+                {kelas.length}
               </h3>
+              <p className="text-xs text-[#59415F]">Kelas</p>
             </div>
 
-            <div className="p-5">
-              {kelas.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center py-8">
-                  Belum ada kelas yang diampu.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {kelas.map((item) => (
-                    <div
-                      key={item._id}
-                      className="flex items-center justify-between gap-3 bg-[#F0F1FF] p-4 rounded-lg"
-                    >
-                      <div>
-                        <p className="font-semibold text-sm text-[#171044]">
-                          {item.namaKelas}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          Tingkat {item.tingkat}
-                        </p>
+            <div className="bg-[#E7B1E9] p-5 rounded-lg">
+              <p className="text-sm text-[#352044]">
+                Jumlah Siswa
+              </p>
+              <h3 className="text-3xl font-bold text-[#171044] mt-2">
+                {totalSiswa}
+              </h3>
+              <p className="text-xs text-[#59415F]">
+                Siswa dari seluruh kelas
+              </p>
+            </div>
+
+            <div className="bg-[#E7B1E9] p-5 rounded-lg">
+              <p className="text-sm text-[#352044]">
+                Mata Pelajaran
+              </p>
+              <h3 className="text-lg font-bold text-[#171044] mt-2">
+                {guru.mapel?.namaMapel || "-"}
+              </h3>
+              <p className="text-xs text-[#59415F]">
+                {guru.mapel?.kodeMapel || "Belum ditentukan"}
+              </p>
+            </div>
+
+            <div className="bg-[#E7B1E9] p-5 rounded-lg">
+              <p className="text-sm text-[#352044]">
+                Tugas Aktif
+              </p>
+              <h3 className="text-3xl font-bold text-[#171044] mt-2">
+                -
+              </h3>
+              <p className="text-xs text-[#59415F]">
+                Belum terhubung
+              </p>
+            </div>
+          </div>
+
+          {/* LOWER CONTENT */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            {/* KELAS YANG DIAMPU */}
+            <section className="bg-white rounded-lg shadow-sm overflow-hidden">
+              <div className="bg-[#AAB7F8] px-5 py-4 flex items-center gap-2">
+                <CalendarDays size={18} />
+                <h3 className="font-bold text-[#171044]">
+                  Kelas yang Diampu
+                </h3>
+              </div>
+
+              <div className="p-5">
+                {kelas.length === 0 ? (
+                  <p className="text-sm text-gray-500 text-center py-8">
+                    Belum ada kelas yang diampu.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {kelas.map((item) => (
+                      <div
+                        key={item._id}
+                        className="flex items-center justify-between gap-3 bg-[#F0F1FF] p-4 rounded-lg"
+                      >
+                        <div>
+                          <p className="font-semibold text-sm text-[#171044]">
+                            {item.namaKelas}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            Tingkat {item.tingkat}
+                          </p>
+                        </div>
+
+                        <span className="text-xs bg-[#D9DFFF] text-[#3925ED] px-3 py-2 rounded">
+                          {item.jumlahSiswa} Siswa
+                        </span>
                       </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
 
-                      <span className="text-xs bg-[#D9DFFF] text-[#3925ED] px-3 py-2 rounded">
-                        {item.jumlahSiswa} Siswa
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
+            {/* PENGUMUMAN TERBARU */}
+            <section className="bg-white rounded-lg shadow-sm overflow-hidden">
+              <div className="bg-[#AAB7F8] px-5 py-4 flex items-center gap-2">
+                <Bell size={18} />
+                <h3 className="font-bold text-[#171044]">
+                  Pengumuman Terbaru
+                </h3>
+              </div>
 
-          {/* PENGUMUMAN TERBARU */}
-          <section className="bg-white rounded-lg shadow-sm overflow-hidden">
-            <div className="bg-[#AAB7F8] px-5 py-4 flex items-center gap-2">
-              <Bell size={18} />
-              <h3 className="font-bold text-[#171044]">
-                Pengumuman Terbaru
-              </h3>
-            </div>
-
-            <div className="p-5 text-center py-12">
-              <Bell
-                size={30}
-                className="mx-auto text-[#AAB7F8] mb-3"
-              />
-              <p className="text-sm font-semibold text-[#171044]">
-                Belum ada pengumuman
-              </p>
-              <p className="text-xs text-gray-500 mt-1">
-                Pengumuman akan ditampilkan di sini.
-              </p>
-            </div>
-          </section>
-        </div>
-      </main>
+              <div className="p-5 text-center py-12">
+                <Bell
+                  size={30}
+                  className="mx-auto text-[#AAB7F8] mb-3"
+                />
+                <p className="text-sm font-semibold text-[#171044]">
+                  Belum ada pengumuman
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Pengumuman akan ditampilkan di sini.
+                </p>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
