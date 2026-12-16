@@ -14,10 +14,11 @@ import Tugas from "@/models/Tugas";
 import Materi from "@/models/materi";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    // Ambil session murid
+    // AMBIL SESSION MURID
     const cookieStore = await cookies();
     const token = cookieStore.get("murid_session")?.value;
     const session = token ? verifyMuridToken(token) : null;
@@ -29,13 +30,12 @@ export async function GET() {
       );
     }
 
-    // Hubungkan database
+    // HUBUNGKAN DATABASE
     await connectDB();
 
-    // Pastikan model Kelas sudah terdaftar
     void Kelas;
 
-    // Ambil akun murid yang sedang login
+    // AMBIL AKUN MURID
     const user = await User.findOne({
       _id: session.id,
       role: "MURID",
@@ -49,7 +49,7 @@ export async function GET() {
       );
     }
 
-    // Ambil data siswa dan kelasnya
+    // AMBIL DATA SISWA DAN KELAS
     const siswa = await Siswa.findOne({
       _id: user.siswa,
       status: "Aktif",
@@ -66,14 +66,14 @@ export async function GET() {
     const kelasId = kelas._id;
     const sekarang = new Date();
 
-    // Ambil asesmen, tugas, dan materi sesuai kelas murid
+    // AMBIL SEMUA ASESMEN AKTIF DAN SELESAI
+    // Tidak menggunakan batasWaktu agar asesmen lama tetap dihitung.
     const [asesmen, tugas, jumlahMateri] = await Promise.all([
       Asesmen.find({
         kelas: kelasId,
-        status: "AKTIF",
-        batasWaktu: { $gte: sekarang },
+        status: { $in: ["AKTIF", "SELESAI"] },
       })
-        .select("judul batasWaktu pengumpulan")
+        .select("judul status batasWaktu pengumpulan")
         .sort({ batasWaktu: 1 }),
 
       Tugas.find({
@@ -89,23 +89,41 @@ export async function GET() {
       }),
     ]);
 
-    // Hitung asesmen yang sudah dikerjakan murid ini
+    // HITUNG ASESMEN YANG SUDAH DIKERJAKAN
+    // Termasuk pengumpulan yang sudah DINILAI.
     const asesmenDikerjakan = asesmen.filter((item: any) =>
       item.pengumpulan?.some(
-        (data: any) => String(data.siswa) === String(user._id)
+        (data: any) =>
+          String(data.siswa) === String(user._id) &&
+          ["DIKUMPULKAN", "DINILAI"].includes(data.status)
       )
     ).length;
 
-    // Hitung tugas yang sudah dikumpulkan murid ini
+    // HITUNG TUGAS YANG SUDAH DIKUMPULKAN
     const tugasDikumpulkan = tugas.filter((item: any) =>
       item.pengumpulan?.some(
         (data: any) => String(data.siswa) === String(user._id)
       )
     ).length;
 
-    // Ambil asesmen terdekat
-    const asesmenMendatang = asesmen[0] || null;
+    // ASESMEN MENDATANG:
+    // Hanya asesmen aktif yang belum melewati batas waktu.
+    const asesmenMendatang = asesmen.find(
+      (item: any) =>
+        item.status === "AKTIF" &&
+        new Date(item.batasWaktu) >= sekarang
+    ) || null;
 
+    console.log("DASHBOARD MURID:", {
+      nama: siswa.nama,
+      kelas: kelas.namaKelas,
+      totalAsesmen: asesmen.length,
+      asesmenDikerjakan,
+      totalTugas: tugas.length,
+      tugasDikumpulkan,
+    });
+
+    // KIRIM DATA DASHBOARD
     return NextResponse.json({
       siswa: {
         nama: siswa.nama,

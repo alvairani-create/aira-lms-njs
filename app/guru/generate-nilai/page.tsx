@@ -9,23 +9,18 @@ import {
   BookOpen,
   FileText,
   GraduationCap,
-  Menu,
   Scale,
   Calculator,
   Download,
   AlertCircle,
+  Menu,
+  CheckCircle,
+  Loader2,
 } from "lucide-react";
 
 type Guru = {
   _id: string;
   name: string;
-  username: string;
-  email: string;
-  nip: string;
-  mapel?: {
-    kodeMapel: string;
-    namaMapel: string;
-  };
 };
 
 type Kelas = {
@@ -39,26 +34,29 @@ type Siswa = {
   nis: string;
   nama: string;
   kelas: string;
+  akun?: string | { _id: string };
 };
 
-type Pengumpulan = {
-  siswa: any;
-  nilai?: number | null;
-  nilaiAkhir?: number | null;
-  status: string;
-};
-
-type ItemNilai = {
+type NilaiDatabase = {
   _id: string;
-  judul: string;
-  kelas: any;
-  pengumpulan: Pengumpulan[];
+  siswa: string | { _id: string };
+  tugas: number | null;
+  kuis: number | null;
+  uts: number | null;
+  uas: number | null;
+};
+
+type NilaiInput = {
+  tugas: string;
+  kuis: string;
+  uts: string;
+  uas: string;
 };
 
 type NilaiSiswa = {
   siswa: Siswa;
-  tugas: number | null;
-  kuis: number | null;
+  tugas: string;
+  kuis: string;
   uts: string;
   uas: string;
 };
@@ -70,60 +68,63 @@ const BOBOT = {
   uas: 15,
 };
 
+const NILAI_KOSONG: NilaiInput = {
+  tugas: "",
+  kuis: "",
+  uts: "",
+  uas: "",
+};
+
+function getId(value: any): string {
+  if (!value) return "";
+  return String(typeof value === "object" ? value._id : value);
+}
+
 export default function GenerateNilaiPage() {
   const [guru, setGuru] = useState<Guru | null>(null);
   const [kelas, setKelas] = useState<Kelas[]>([]);
   const [siswa, setSiswa] = useState<Siswa[]>([]);
-  const [tugas, setTugas] = useState<ItemNilai[]>([]);
-  const [asesmen, setAsesmen] = useState<ItemNilai[]>([]);
-
-  const [kelasId, setKelasId] = useState("");
-  const [asesmenId, setAsesmenId] = useState("");
 
   const [nilaiManual, setNilaiManual] = useState<
-    Record<string, { uts: string; uas: string }>
+    Record<string, NilaiInput>
   >({});
 
+  const [kelasId, setKelasId] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const asesmenTerpilih = asesmen.find(
-    (item) => item._id === asesmenId
-  );
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const [saved, setSaved] = useState<Record<string, boolean>>({});
 
+  // ========================================
   // AMBIL DATA GURU DAN KELAS
+  // ========================================
   useEffect(() => {
     async function loadAwal() {
       try {
-        setError("");
-
-        const [guruResponse, kelasResponse] = await Promise.all([
-          fetch("/api/guru/me"),
-          fetch("/api/guru/generate-nilai"),
+        const [guruRes, kelasRes] = await Promise.all([
+          fetch("/api/guru/me", { cache: "no-store" }),
+          fetch("/api/guru/generate-nilai", { cache: "no-store" }),
         ]);
 
-        const guruData = await guruResponse.json();
-        const kelasData = await kelasResponse.json();
+        const guruData = await guruRes.json();
+        const kelasData = await kelasRes.json();
 
-        if (!guruResponse.ok) {
-          throw new Error(
-            guruData.message || "Gagal mengambil data Guru."
-          );
+        if (!guruRes.ok) {
+          throw new Error(guruData.message || "Gagal mengambil data Guru.");
         }
 
-        if (!kelasResponse.ok) {
-          throw new Error(
-            kelasData.message || "Gagal mengambil data kelas."
-          );
+        if (!kelasRes.ok) {
+          throw new Error(kelasData.message || "Gagal mengambil data kelas.");
         }
 
         setGuru(guruData.guru);
         setKelas(kelasData.kelas || []);
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Terjadi kesalahan."
+          err instanceof Error ? err.message : "Gagal mengambil data."
         );
       } finally {
         setLoading(false);
@@ -133,154 +134,98 @@ export default function GenerateNilaiPage() {
     loadAwal();
   }, []);
 
-  // AMBIL DATA SESUAI KELAS
+  // ========================================
+  // AMBIL DATA SISWA DAN NILAI
+  // ========================================
   useEffect(() => {
     if (!kelasId) {
       setSiswa([]);
-      setTugas([]);
-      setAsesmen([]);
-      setAsesmenId("");
       setNilaiManual({});
+      setSaved({});
       return;
     }
 
-    async function loadDataKelas() {
+    let aktif = true;
+
+    async function loadData() {
       try {
         setLoadingData(true);
         setError("");
-        setAsesmenId("");
-        setNilaiManual({});
 
         const response = await fetch(
-          `/api/guru/generate-nilai?kelasId=${encodeURIComponent(kelasId)}`
+          `/api/guru/generate-nilai?kelasId=${encodeURIComponent(kelasId)}`,
+          { cache: "no-store" }
         );
 
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(
-            data.message || "Gagal mengambil data kelas."
-          );
+          throw new Error(data.message || "Gagal mengambil data kelas.");
         }
 
+        if (!aktif) return;
+
         setSiswa(data.siswa || []);
-        setTugas(data.tugas || []);
-        setAsesmen(data.asesmen || []);
+
+        const manual: Record<string, NilaiInput> = {};
+
+        (data.siswa || []).forEach((item: Siswa) => {
+          manual[item._id] = { ...NILAI_KOSONG };
+        });
+
+        (data.nilai || []).forEach((item: NilaiDatabase) => {
+          const siswaId = getId(item.siswa);
+
+          if (!siswaId) return;
+
+          manual[siswaId] = {
+            tugas: item.tugas == null ? "" : String(item.tugas),
+            kuis: item.kuis == null ? "" : String(item.kuis),
+            uts: item.uts == null ? "" : String(item.uts),
+            uas: item.uas == null ? "" : String(item.uas),
+          };
+        });
+
+        setNilaiManual(manual);
+        setSaved({});
       } catch (err) {
-        setSiswa([]);
-        setTugas([]);
-        setAsesmen([]);
+        if (!aktif) return;
 
         setError(
           err instanceof Error ? err.message : "Gagal mengambil data."
         );
       } finally {
-        setLoadingData(false);
+        if (aktif) setLoadingData(false);
       }
     }
 
-    loadDataKelas();
+    loadData();
+
+    return () => {
+      aktif = false;
+    };
   }, [kelasId]);
 
-  // NAVIGASI SIDEBAR
-  function handleMenuClick(name: string) {
-    setSidebarOpen(false);
-
-    const routes: Record<string, string> = {
-      Dashboard: "/guru",
-      "Lihat Siswa & Kelas": "/guru/kelas",
-      Asesmen: "/guru/asesmen",
-      "Upload Materi": "/guru/upload-materi",
-      "Tampilan Tugas": "/guru/tampilan-tugas",
-      "Generate Nilai": "/guru/generate-nilai",
-    };
-
-    const route = routes[name];
-
-    if (route) {
-      window.location.href = route;
-    }
-  }
-
-  // LOGOUT
-  async function handleLogout() {
-    try {
-      await fetch("/api/guru/logout", {
-        method: "POST",
-      });
-    } finally {
-      window.location.href = "/login";
-    }
-  }
-
-  // RATA-RATA NILAI TUGAS
-  function hitungRataTugas(siswaId: string): number | null {
-    const hasil: number[] = [];
-
-    tugas.forEach((item) => {
-      const pengumpulan = item.pengumpulan?.find((p) => {
-        const id =
-          typeof p.siswa === "object"
-            ? p.siswa?._id
-            : p.siswa;
-
-        return String(id) === siswaId;
-      });
-
-      if (
-        pengumpulan?.status === "DINILAI" &&
-        typeof pengumpulan.nilai === "number" &&
-        Number.isFinite(pengumpulan.nilai)
-      ) {
-        hasil.push(pengumpulan.nilai);
-      }
-    });
-
-    if (hasil.length === 0) return null;
-
-    return hasil.reduce((a, b) => a + b, 0) / hasil.length;
-  }
-
-  // NILAI ASESMEN TERPILIH
-  function hitungNilaiKuis(siswaId: string): number | null {
-    if (!asesmenTerpilih) return null;
-
-    const pengumpulan = asesmenTerpilih.pengumpulan?.find((p) => {
-      const id =
-        typeof p.siswa === "object"
-          ? p.siswa?._id
-          : p.siswa;
-
-      return String(id) === siswaId;
-    });
-
-    if (
-      pengumpulan?.status !== "DINILAI" ||
-      typeof pengumpulan.nilaiAkhir !== "number" ||
-      !Number.isFinite(pengumpulan.nilaiAkhir)
-    ) {
-      return null;
-    }
-
-    return pengumpulan.nilaiAkhir;
-  }
-
+  // ========================================
   // DATA NILAI SISWA
+  // ========================================
   const dataNilai: NilaiSiswa[] = useMemo(() => {
     return siswa.map((item) => ({
       siswa: item,
-      tugas: hitungRataTugas(item._id),
-      kuis: hitungNilaiKuis(item._id),
+      tugas: nilaiManual[item._id]?.tugas ?? "",
+      kuis: nilaiManual[item._id]?.kuis ?? "",
       uts: nilaiManual[item._id]?.uts ?? "",
       uas: nilaiManual[item._id]?.uas ?? "",
     }));
-  }, [siswa, tugas, asesmenTerpilih, nilaiManual]);
+  }, [siswa, nilaiManual]);
 
+  // ========================================
   // HITUNG NILAI AKHIR
+  // ========================================
   function hitungAkhir(item: NilaiSiswa): number | null {
     if (
-      item.tugas === null ||
-      item.kuis === null ||
+      item.tugas === "" ||
+      item.kuis === "" ||
       item.uts === "" ||
       item.uas === ""
     ) {
@@ -288,17 +233,19 @@ export default function GenerateNilaiPage() {
     }
 
     return (
-      (item.tugas * BOBOT.tugas) / 100 +
-      (item.kuis * BOBOT.kuis) / 100 +
+      (Number(item.tugas) * BOBOT.tugas) / 100 +
+      (Number(item.kuis) * BOBOT.kuis) / 100 +
       (Number(item.uts) * BOBOT.uts) / 100 +
       (Number(item.uas) * BOBOT.uas) / 100
     );
   }
 
-  // INPUT UTS DAN UAS
+  // ========================================
+  // INPUT NILAI MANUAL
+  // ========================================
   function updateNilaiManual(
     siswaId: string,
-    field: "uts" | "uas",
+    field: keyof NilaiInput,
     value: string
   ) {
     if (
@@ -313,33 +260,82 @@ export default function GenerateNilaiPage() {
     setNilaiManual((prev) => ({
       ...prev,
       [siswaId]: {
-        uts: prev[siswaId]?.uts ?? "",
-        uas: prev[siswaId]?.uas ?? "",
+        ...NILAI_KOSONG,
+        ...prev[siswaId],
         [field]: value,
       },
     }));
+
+    setSaved((prev) => ({
+      ...prev,
+      [siswaId]: false,
+    }));
   }
 
-  // RINGKASAN NILAI
-  const nilaiLengkap = dataNilai.filter(
-    (item) => hitungAkhir(item) !== null
-  ).length;
+  // ========================================
+  // SIMPAN NILAI KE DATABASE
+  // ========================================
+  async function simpanNilai(siswaId: string) {
+    const nilai = nilaiManual[siswaId] || NILAI_KOSONG;
 
-  const daftarNilaiAkhir = dataNilai
-    .map((item) => hitungAkhir(item))
-    .filter((nilai): nilai is number => nilai !== null);
+    try {
+      setSaving((prev) => ({
+        ...prev,
+        [siswaId]: true,
+      }));
 
-  const rataKelas =
-    daftarNilaiAkhir.length > 0
-      ? daftarNilaiAkhir.reduce((a, b) => a + b, 0) /
-        daftarNilaiAkhir.length
-      : null;
+      setSaved((prev) => ({
+        ...prev,
+        [siswaId]: false,
+      }));
 
-  // DOWNLOAD REKAP NILAI
-  function downloadNilai() {
-    if (!kelasId || !asesmenId || dataNilai.length === 0) {
-      return;
+      setError("");
+
+      const ubahAngka = (value: string) =>
+        value === "" ? null : Number(value);
+
+      const response = await fetch("/api/guru/generate-nilai", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          siswaId,
+          kelasId,
+          tugas: ubahAngka(nilai.tugas),
+          kuis: ubahAngka(nilai.kuis),
+          uts: ubahAngka(nilai.uts),
+          uas: ubahAngka(nilai.uas),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Gagal menyimpan nilai.");
+      }
+
+      setSaved((prev) => ({
+        ...prev,
+        [siswaId]: true,
+      }));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal menyimpan nilai."
+      );
+    } finally {
+      setSaving((prev) => ({
+        ...prev,
+        [siswaId]: false,
+      }));
     }
+  }
+
+  // ========================================
+  // DOWNLOAD REKAP NILAI
+  // ========================================
+  function downloadNilai() {
+    if (!kelasId || dataNilai.length === 0) return;
 
     const namaKelas =
       kelas.find((item) => item._id === kelasId)?.namaKelas || "Kelas";
@@ -362,8 +358,8 @@ export default function GenerateNilaiPage() {
           index + 1,
           item.siswa.nis,
           item.siswa.nama,
-          item.tugas === null ? "-" : item.tugas.toFixed(2),
-          item.kuis === null ? "-" : item.kuis.toFixed(2),
+          item.tugas === "" ? "-" : item.tugas,
+          item.kuis === "" ? "-" : item.kuis,
           item.uts === "" ? "-" : item.uts,
           item.uas === "" ? "-" : item.uas,
           akhir === null ? "Belum lengkap" : akhir.toFixed(2),
@@ -374,10 +370,7 @@ export default function GenerateNilaiPage() {
     const csv = rows
       .map((row) =>
         row
-          .map((value) => {
-            const text = String(value).replace(/"/g, '""');
-            return `"${text}"`;
-          })
+          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
           .join(";")
       )
       .join("\r\n");
@@ -395,9 +388,24 @@ export default function GenerateNilaiPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-
     URL.revokeObjectURL(url);
   }
+
+  // ========================================
+  // RINGKASAN NILAI
+  // ========================================
+  const nilaiLengkap = dataNilai.filter(
+    (item) => hitungAkhir(item) !== null
+  ).length;
+
+  const daftarAkhir = dataNilai
+    .map(hitungAkhir)
+    .filter((nilai): nilai is number => nilai !== null);
+
+  const rataKelas =
+    daftarAkhir.length > 0
+      ? daftarAkhir.reduce((a, b) => a + b, 0) / daftarAkhir.length
+      : null;
 
   const komponenBobot = [
     { nama: "Tugas", nilai: BOBOT.tugas },
@@ -407,15 +415,29 @@ export default function GenerateNilaiPage() {
   ];
 
   const menuItems = [
-    { name: "Dashboard", icon: LayoutDashboard },
-    { name: "Lihat Siswa & Kelas", icon: Users },
-    { name: "Asesmen", icon: ClipboardCheck },
-    { name: "Upload Materi", icon: BookOpen },
-    { name: "Tampilan Tugas", icon: FileText },
-    { name: "Generate Nilai", icon: GraduationCap },
+    { name: "Dashboard", icon: LayoutDashboard, route: "/guru" },
+    { name: "Lihat Siswa & Kelas", icon: Users, route: "/guru/kelas" },
+    { name: "Asesmen", icon: ClipboardCheck, route: "/guru/asesmen" },
+    { name: "Upload Materi", icon: BookOpen, route: "/guru/upload-materi" },
+    { name: "Tampilan Tugas", icon: FileText, route: "/guru/tampilan-tugas" },
+    {
+      name: "Generate Nilai",
+      icon: GraduationCap,
+      route: "/guru/generate-nilai",
+    },
   ];
 
+  // ========================================
+  // LOGOUT
+  // ========================================
+  async function handleLogout() {
+    await fetch("/api/guru/logout", { method: "POST" });
+    window.location.href = "/login";
+  }
+
+  // ========================================
   // LOADING
+  // ========================================
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F7F7FC]">
@@ -426,15 +448,11 @@ export default function GenerateNilaiPage() {
     );
   }
 
-  // JIKA DATA GURU TIDAK DITEMUKAN
   if (error && !guru) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F7F7FC] p-6">
-        <div className="bg-white p-8 rounded-xl shadow text-center max-w-md">
-          <p className="text-red-600 font-semibold mb-4">
-            {error || "Data Guru tidak ditemukan."}
-          </p>
-
+        <div className="bg-white p-8 rounded-xl shadow text-center">
+          <p className="text-red-600 font-semibold mb-4">{error}</p>
           <button
             onClick={() => (window.location.href = "/login")}
             className="bg-[#3925ED] text-white px-6 py-2 rounded-lg"
@@ -456,7 +474,6 @@ export default function GenerateNilaiPage() {
             : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        {/* LOGO */}
         <div className="px-7 pt-9 pb-8">
           <h1 className="text-xl font-bold italic leading-tight">
             EduLearn
@@ -465,7 +482,6 @@ export default function GenerateNilaiPage() {
           </h1>
         </div>
 
-        {/* MENU NAVIGASI */}
         <nav className="px-3 space-y-2">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -474,7 +490,10 @@ export default function GenerateNilaiPage() {
             return (
               <button
                 key={item.name}
-                onClick={() => handleMenuClick(item.name)}
+                onClick={() => {
+                  setSidebarOpen(false);
+                  window.location.href = item.route;
+                }}
                 className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-left text-xs font-medium transition ${
                   active
                     ? "bg-[#3925ED] text-white"
@@ -488,12 +507,11 @@ export default function GenerateNilaiPage() {
           })}
         </nav>
 
-        {/* LOGOUT */}
         <div className="mt-auto px-5 pb-8">
           <div className="border-t border-white/30 pt-5">
             <button
               onClick={handleLogout}
-              className="text-xs font-medium text-white hover:text-pink-300 transition-colors"
+              className="text-xs font-medium text-white hover:text-pink-300"
             >
               Logout
             </button>
@@ -509,9 +527,8 @@ export default function GenerateNilaiPage() {
         />
       )}
 
-      {/* MAIN CONTENT */}
+      {/* MAIN */}
       <div className="flex-1 min-w-0">
-        {/* HEADER - DISESUAIKAN DENGAN TAMPILAN TUGAS */}
         <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -525,31 +542,26 @@ export default function GenerateNilaiPage() {
               <h2 className="text-2xl font-bold text-[#171044]">
                 Generate Nilai
               </h2>
-
               <p className="text-xs md:text-[13px] text-gray-400 mt-1">
-                Lihat dan kelola nilai siswa berdasarkan hasil penilaian.
+                Kelola dan hitung nilai akhir siswa.
               </p>
             </div>
           </div>
 
-          {/* PROFIL GURU */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
               {guru?.name?.charAt(0)?.toUpperCase() || "G"}
             </div>
-
             <div className="hidden sm:block">
               <p className="text-sm font-bold text-[#171044]">
                 {guru?.name || "Guru"}
               </p>
-
               <p className="text-xs text-gray-500">Guru</p>
             </div>
           </div>
         </header>
 
         <main className="p-5 md:p-8">
-          {/* ERROR DATA */}
           {error && (
             <div className="mb-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
               <AlertCircle size={17} />
@@ -557,30 +569,28 @@ export default function GenerateNilaiPage() {
             </div>
           )}
 
-          {/* HEADER KONTEN + DOWNLOAD */}
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-lg font-bold text-[#171044]">
                 Rekapitulasi Nilai
               </h3>
-
               <p className="mt-1 text-xs text-gray-500">
-                Pilih kelas dan asesmen untuk melihat perhitungan nilai siswa.
+                Isi nilai setiap siswa secara manual.
               </p>
             </div>
 
             <button
               type="button"
               onClick={downloadNilai}
-              disabled={!kelasId || !asesmenId || dataNilai.length === 0}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#3925ED] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#2818C5] disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={!kelasId || dataNilai.length === 0}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#3925ED] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#2818C5] disabled:opacity-40"
             >
               <Download size={17} />
               Download Nilai
             </button>
           </div>
 
-          {/* PILIH KELAS DAN ASESMEN */}
+          {/* PILIH KELAS */}
           <div className="mb-6 grid grid-cols-1 gap-5 md:grid-cols-2">
             <div className="rounded-lg bg-[#AAB7F8] p-5">
               <label className="mb-3 block text-sm font-bold text-[#171044]">
@@ -590,10 +600,9 @@ export default function GenerateNilaiPage() {
               <select
                 value={kelasId}
                 onChange={(e) => setKelasId(e.target.value)}
-                className="w-full rounded-md border border-transparent bg-white px-4 py-3 text-sm text-gray-800 outline-none focus:border-[#3925ED]"
+                className="w-full rounded-md bg-white px-4 py-3 text-sm text-gray-800 outline-none"
               >
                 <option value="">Pilih kelas...</option>
-
                 {kelas.map((item) => (
                   <option key={item._id} value={item._id}>
                     {item.namaKelas}
@@ -602,35 +611,22 @@ export default function GenerateNilaiPage() {
               </select>
             </div>
 
-            <div className="rounded-lg bg-[#AAB7F8] p-5">
-              <label className="mb-3 block text-sm font-bold text-[#171044]">
-                Pilih Asesmen
-              </label>
-
-              <select
-                value={asesmenId}
-                onChange={(e) => setAsesmenId(e.target.value)}
-                disabled={!kelasId || loadingData}
-                className="w-full rounded-md border border-transparent bg-white px-4 py-3 text-sm text-gray-800 outline-none focus:border-[#3925ED] disabled:cursor-not-allowed disabled:bg-gray-100"
-              >
-                <option value="">Pilih asesmen...</option>
-
-                {asesmen.map((item) => (
-                  <option key={item._id} value={item._id}>
-                    {item.judul}
-                  </option>
-                ))}
-              </select>
+            <div className="rounded-lg bg-[#AAB7F8] p-5 flex flex-col justify-center">
+              <p className="text-sm font-bold text-[#171044]">
+                Sistem Perhitungan Nilai
+              </p>
+              <p className="text-xs text-[#352044] mt-2">
+                Guru mengisi seluruh komponen nilai. Nilai akhir akan
+                dihitung otomatis berdasarkan bobot penilaian.
+              </p>
             </div>
           </div>
 
           {/* BOBOT DAN PREVIEW */}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[0.85fr_1.5fr]">
-            {/* BOBOT PENILAIAN */}
             <section className="overflow-hidden rounded-lg bg-white shadow-sm">
               <div className="flex items-center gap-3 bg-[#AAB7F8] px-5 py-4">
                 <Scale size={19} className="text-[#171044]" />
-
                 <h3 className="font-bold text-[#171044]">
                   Bobot Penilaian
                 </h3>
@@ -645,16 +641,9 @@ export default function GenerateNilaiPage() {
                     <span className="text-xs font-medium text-[#352044]">
                       {item.nama}
                     </span>
-
-                    <div className="flex items-center gap-2">
-                      <span className="min-w-[35px] bg-[#D58ADB] px-2 py-1 text-center text-sm font-bold text-[#281039]">
-                        {item.nilai}
-                      </span>
-
-                      <span className="text-sm font-semibold text-[#281039]">
-                        %
-                      </span>
-                    </div>
+                    <span className="bg-[#D58ADB] px-3 py-1 text-sm font-bold text-[#281039]">
+                      {item.nilai}%
+                    </span>
                   </div>
                 ))}
 
@@ -662,9 +651,8 @@ export default function GenerateNilaiPage() {
                   <span className="text-sm font-bold text-[#281039]">
                     Total
                   </span>
-
                   <span className="text-sm font-bold text-[#281039]">
-                    {BOBOT.tugas + BOBOT.kuis + BOBOT.uts + BOBOT.uas}%
+                    100%
                   </span>
                 </div>
               </div>
@@ -674,85 +662,43 @@ export default function GenerateNilaiPage() {
               </div>
             </section>
 
-            {/* PREVIEW PERHITUNGAN */}
+            {/* TABEL NILAI */}
             <section className="overflow-hidden rounded-lg bg-white shadow-sm">
               <div className="flex items-center gap-3 bg-[#AAB7F8] px-5 py-4">
                 <Calculator size={19} className="text-[#171044]" />
-
                 <h3 className="font-bold text-[#171044]">
                   Preview Perhitungan
                 </h3>
               </div>
 
               {loadingData ? (
-                <div className="flex min-h-[260px] items-center justify-center text-sm text-gray-500">
+                <div className="flex min-h-[260px] items-center justify-center gap-2 text-sm text-gray-500">
+                  <Loader2 size={18} className="animate-spin" />
                   Memuat data siswa...
                 </div>
               ) : !kelasId ? (
-                <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
-                  <BookOpen
-                    size={35}
-                    className="mb-3 text-[#AAB7F8]"
-                  />
-
-                  <p className="text-sm font-semibold text-gray-700">
-                    Pilih kelas terlebih dahulu
-                  </p>
-
-                  <p className="mt-1 text-xs text-gray-500">
-                    Preview nilai siswa akan ditampilkan di sini.
-                  </p>
+                <div className="flex min-h-[260px] items-center justify-center text-sm text-gray-500">
+                  Pilih kelas terlebih dahulu.
                 </div>
               ) : siswa.length === 0 ? (
                 <div className="flex min-h-[260px] items-center justify-center text-sm text-gray-500">
-                  Belum ada siswa aktif di kelas ini.
-                </div>
-              ) : !asesmenId ? (
-                <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
-                  <BookOpen
-                    size={35}
-                    className="mb-3 text-[#AAB7F8]"
-                  />
-
-                  <p className="text-sm font-semibold text-gray-700">
-                    Pilih asesmen terlebih dahulu
-                  </p>
-
-                  <p className="mt-1 text-xs text-gray-500">
-                    Pilih asesmen untuk melihat perhitungan nilai siswa.
-                  </p>
+                  Belum ada siswa di kelas ini.
                 </div>
               ) : (
                 <>
                   <div className="overflow-x-auto p-4">
-                    <table className="w-full min-w-[720px] border-collapse text-sm">
+                    <table className="w-full min-w-[850px] border-collapse text-sm">
                       <thead>
                         <tr className="bg-[#F0F1FF] text-[#171044]">
-                          <th className="px-3 py-3 text-center font-bold">
-                            No
-                          </th>
-
-                          <th className="px-3 py-3 text-left font-bold">
+                          <th className="px-3 py-3 text-center">No</th>
+                          <th className="px-3 py-3 text-left">
                             Nama Siswa
                           </th>
-
-                          <th className="px-3 py-3 text-center font-bold">
-                            Tugas
-                          </th>
-
-                          <th className="px-3 py-3 text-center font-bold">
-                            Kuis
-                          </th>
-
-                          <th className="px-3 py-3 text-center font-bold">
-                            UTS
-                          </th>
-
-                          <th className="px-3 py-3 text-center font-bold">
-                            UAS
-                          </th>
-
-                          <th className="px-3 py-3 text-center font-bold">
+                          <th className="px-3 py-3 text-center">Tugas</th>
+                          <th className="px-3 py-3 text-center">Kuis</th>
+                          <th className="px-3 py-3 text-center">UTS</th>
+                          <th className="px-3 py-3 text-center">UAS</th>
+                          <th className="px-3 py-3 text-center">
                             Nilai Akhir
                           </th>
                         </tr>
@@ -761,10 +707,18 @@ export default function GenerateNilaiPage() {
                       <tbody>
                         {dataNilai.map((item, index) => {
                           const akhir = hitungAkhir(item);
+                          const siswaId = item.siswa._id;
+
+                          const komponen: (keyof NilaiInput)[] = [
+                            "tugas",
+                            "kuis",
+                            "uts",
+                            "uas",
+                          ];
 
                           return (
                             <tr
-                              key={item.siswa._id}
+                              key={siswaId}
                               className="border-b border-gray-200 hover:bg-[#FAFAFF]"
                             >
                               <td className="px-3 py-3 text-center text-gray-700">
@@ -775,61 +729,36 @@ export default function GenerateNilaiPage() {
                                 <p className="font-semibold text-[#171044]">
                                   {item.siswa.nama}
                                 </p>
-
                                 <p className="mt-0.5 text-[11px] text-gray-400">
                                   {item.siswa.nis}
                                 </p>
                               </td>
 
-                              <td className="px-3 py-3 text-center text-gray-700">
-                                {item.tugas === null
-                                  ? "-"
-                                  : item.tugas.toFixed(1)}
-                              </td>
-
-                              <td className="px-3 py-3 text-center text-gray-700">
-                                {item.kuis === null
-                                  ? "-"
-                                  : item.kuis.toFixed(1)}
-                              </td>
-
-                              <td className="px-2 py-2 text-center">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max="100"
-                                  value={item.uts}
-                                  onChange={(e) =>
-                                    updateNilaiManual(
-                                      item.siswa._id,
-                                      "uts",
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="-"
-                                  aria-label={`Nilai UTS ${item.siswa.nama}`}
-                                  className="w-[65px] rounded-md border border-gray-200 px-2 py-2 text-center text-sm outline-none focus:border-[#3925ED]"
-                                />
-                              </td>
-
-                              <td className="px-2 py-2 text-center">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max="100"
-                                  value={item.uas}
-                                  onChange={(e) =>
-                                    updateNilaiManual(
-                                      item.siswa._id,
-                                      "uas",
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="-"
-                                  aria-label={`Nilai UAS ${item.siswa.nama}`}
-                                  className="w-[65px] rounded-md border border-gray-200 px-2 py-2 text-center text-sm outline-none focus:border-[#3925ED]"
-                                />
-                              </td>
+                              {komponen.map((field) => (
+                                <td
+                                  key={field}
+                                  className="px-2 py-2 text-center"
+                                >
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="any"
+                                    value={item[field]}
+                                    onChange={(e) =>
+                                      updateNilaiManual(
+                                        siswaId,
+                                        field,
+                                        e.target.value
+                                      )
+                                    }
+                                    onBlur={() => simpanNilai(siswaId)}
+                                    placeholder="-"
+                                    aria-label={`Nilai ${field.toUpperCase()} ${item.siswa.nama}`}
+                                    className="w-[65px] rounded-md border border-gray-200 px-2 py-2 text-center text-sm outline-none focus:border-[#3925ED]"
+                                  />
+                                </td>
+                              ))}
 
                               <td className="px-3 py-3 text-center">
                                 {akhir === null ? (
@@ -849,12 +778,10 @@ export default function GenerateNilaiPage() {
                     </table>
                   </div>
 
-                  {/* RATA-RATA KELAS */}
                   <div className="mx-4 mb-3 flex items-center justify-between bg-[#E7B1E9] px-4 py-4">
                     <span className="text-sm font-bold text-[#53105B]">
                       Rata-rata Kelas
                     </span>
-
                     <span className="text-lg font-bold text-[#53105B]">
                       {rataKelas === null ? "-" : rataKelas.toFixed(2)}
                     </span>
@@ -863,6 +790,41 @@ export default function GenerateNilaiPage() {
                   <div className="px-4 pb-4 text-xs text-gray-500">
                     {nilaiLengkap} dari {siswa.length} siswa memiliki nilai
                     lengkap.
+                  </div>
+
+                  <div className="px-4 pb-4 flex flex-wrap gap-4 text-xs">
+                    <span className="flex items-center gap-1 text-green-600">
+                      <CheckCircle size={13} />
+                      Tersimpan
+                    </span>
+                    <span className="flex items-center gap-1 text-[#3925ED]">
+                      <Loader2 size={13} className="animate-spin" />
+                      Menyimpan
+                    </span>
+                  </div>
+
+                  <div className="px-4 pb-4 space-y-2">
+                    {siswa.map((item) => (
+                      <div
+                        key={item._id}
+                        className="flex items-center justify-between text-xs"
+                      >
+                        <span className="text-gray-500">{item.nama}</span>
+                        <span>
+                          {saving[item._id] ? (
+                            <span className="flex items-center gap-1 text-[#3925ED]">
+                              <Loader2 size={13} className="animate-spin" />
+                              Menyimpan...
+                            </span>
+                          ) : saved[item._id] ? (
+                            <span className="flex items-center gap-1 text-green-600">
+                              <CheckCircle size={13} />
+                              Tersimpan
+                            </span>
+                          ) : null}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </>
               )}
@@ -875,11 +837,11 @@ export default function GenerateNilaiPage() {
               size={15}
               className="mt-0.5 shrink-0 text-[#7865C9]"
             />
-
             <p>
-              Nilai Tugas dan Kuis diambil dari hasil penilaian. Nilai UTS
-              dan UAS diisi langsung oleh guru. Nilai akhir hanya dihitung
-              jika seluruh komponen nilai sudah tersedia.
+              Nilai Tugas, Kuis, UTS, dan UAS diisi secara manual oleh Guru.
+              Nilai akan disimpan ke database ketika kolom selesai diisi.
+              Nilai akhir dihitung otomatis jika seluruh komponen nilai
+              sudah tersedia.
             </p>
           </div>
         </main>

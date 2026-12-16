@@ -33,12 +33,16 @@ export default function AdminDashboard() {
         const result = await response.json();
 
         if (!response.ok) {
-          throw new Error(result.message || "Gagal mengambil data dashboard");
+          throw new Error(
+            result.message || "Gagal mengambil data dashboard"
+          );
         }
 
         setData(result);
       } catch (err) {
-        setError(err.message || "Terjadi kesalahan");
+        setError(
+          err instanceof Error ? err.message : "Terjadi kesalahan"
+        );
       } finally {
         setLoading(false);
       }
@@ -48,13 +52,41 @@ export default function AdminDashboard() {
   }, []);
 
   const menu = [
-    { name: "Dashboard", link: "/admin", icon: LayoutDashboard },
-    { name: "Manajemen Kelas", link: "/admin/kelas", icon: School },
-    { name: "Manajemen Siswa", link: "/admin/siswa", icon: GraduationCap },
-    { name: "Manajemen Guru", link: "/admin/guru", icon: Users },
-    { name: "Manajemen Mapel", link: "/admin/mapel", icon: BookOpen },
-    { name: "Manajemen Kepsek", link: "/admin/kepsek", icon: UserRound },
-    { name: "Manajemen Kurikulum", link: "/admin/kurikulum", icon: BookMarked },
+    {
+      name: "Dashboard",
+      link: "/admin",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "Manajemen Kelas",
+      link: "/admin/kelas",
+      icon: School,
+    },
+    {
+      name: "Manajemen Siswa",
+      link: "/admin/siswa",
+      icon: GraduationCap,
+    },
+    {
+      name: "Manajemen Guru",
+      link: "/admin/guru",
+      icon: Users,
+    },
+    {
+      name: "Manajemen Mapel",
+      link: "/admin/mapel",
+      icon: BookOpen,
+    },
+    {
+      name: "Manajemen Kepsek",
+      link: "/admin/kepsek",
+      icon: UserRound,
+    },
+    {
+      name: "Manajemen Kurikulum",
+      link: "/admin/kurikulum",
+      icon: BookMarked,
+    },
   ];
 
   const stats = [
@@ -108,9 +140,17 @@ export default function AdminDashboard() {
   }
 
   function warnaTindakan(tindakan) {
-    if (tindakan === "Tambah") return "bg-green-100 text-green-700";
-    if (tindakan === "Edit") return "bg-blue-100 text-blue-700";
-    if (tindakan === "Hapus") return "bg-red-100 text-red-700";
+    if (tindakan === "Tambah") {
+      return "bg-green-100 text-green-700";
+    }
+
+    if (tindakan === "Edit") {
+      return "bg-blue-100 text-blue-700";
+    }
+
+    if (tindakan === "Hapus") {
+      return "bg-red-100 text-red-700";
+    }
 
     return "bg-gray-100 text-gray-700";
   }
@@ -156,7 +196,7 @@ export default function AdminDashboard() {
           })}
         </nav>
 
-        {/* LOGOUT TANPA IKON */}
+        {/* LOGOUT */}
         <div className="mt-auto px-5 pb-8">
           <div className="border-t border-white/20 pt-4">
             <a
@@ -246,14 +286,14 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="min-w-0">
-                    <p className="text-sm text-gray-500">{item.title}</p>
+                    <p className="text-sm text-gray-500">
+                      {item.title}
+                    </p>
 
                     <h2 className="text-2xl font-bold text-[#171044] mt-1">
                       {loading
                         ? "..."
-                        : item.value === null || item.value === undefined
-                          ? "0"
-                          : item.value.toLocaleString("id-ID")}
+                        : (item.value ?? 0).toLocaleString("id-ID")}
                     </h2>
                   </div>
                 </div>
@@ -263,9 +303,9 @@ export default function AdminDashboard() {
 
           {/* AKTIVITAS DAN GRAFIK */}
           <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            {/* AKTIVITAS */}
+            {/* AKTIVITAS TERBARU */}
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-              <div className="flex items-center gap-3 mb-5">
+              <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
                   <ClipboardList size={20} />
                 </div>
@@ -276,7 +316,7 @@ export default function AdminDashboard() {
                   </h2>
 
                   <p className="text-xs text-gray-500 mt-1">
-                    Riwayat aktivitas pengelolaan sistem
+                    3 aktivitas terakhir sistem
                   </p>
                 </div>
               </div>
@@ -285,15 +325,15 @@ export default function AdminDashboard() {
                 <p className="text-sm text-gray-500 py-5 text-center">
                   Memuat data...
                 </p>
-              ) : data?.aktivitas?.length > 0 ? (
-                <div className="space-y-1">
-                  {data.aktivitas.map((item) => (
+              ) : data?.aktivitas && data.aktivitas.length > 0 ? (
+                <div className="space-y-3">
+                  {data.aktivitas.slice(0, 3).map((item) => (
                     <div
                       key={item._id}
-                      className="border-b border-gray-100 last:border-0 py-3"
+                      className="border-b border-gray-100 last:border-0 pb-3 last:pb-0"
                     >
                       <div className="flex justify-between items-center gap-3">
-                        <p className="font-semibold text-sm text-[#171044]">
+                        <p className="font-semibold text-sm text-[#171044] truncate">
                           {item.nama}
                         </p>
 
@@ -306,11 +346,11 @@ export default function AdminDashboard() {
                         </span>
                       </div>
 
-                      <p className="text-xs text-gray-600 mt-2">
+                      <p className="text-xs text-gray-600 mt-1 line-clamp-2">
                         {item.deskripsi}
                       </p>
 
-                      <p className="text-[11px] text-gray-400 mt-2">
+                      <p className="text-[11px] text-gray-400 mt-1">
                         {formatTanggal(item.createdAt)}
                       </p>
                     </div>
@@ -483,7 +523,9 @@ export default function AdminDashboard() {
                       </div>
 
                       <div>
-                        <p className="text-sm text-gray-500">{item.name}</p>
+                        <p className="text-sm text-gray-500">
+                          {item.name}
+                        </p>
 
                         <p className="text-lg font-bold text-[#171044] mt-1">
                           {loading ? "..." : item.total ?? 0}

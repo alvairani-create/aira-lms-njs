@@ -33,29 +33,51 @@ type Kelas = {
   jumlahSiswa: number;
 };
 
+type Asesmen = {
+  _id: string;
+  status: string;
+};
+
+type Tugas = {
+  _id: string;
+  status: string;
+};
+
 export default function GuruDashboard() {
   const [guru, setGuru] = useState<Guru | null>(null);
   const [kelas, setKelas] = useState<Kelas[]>([]);
+  const [jumlahAsesmen, setJumlahAsesmen] = useState(0);
+  const [jumlahTugas, setJumlahTugas] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Total siswa dari seluruh kelas yang diampu Guru
   const totalSiswa = kelas.reduce(
     (total, item) => total + (item.jumlahSiswa || 0),
     0
   );
 
+  const totalTugasAktif = jumlahAsesmen + jumlahTugas;
+
   useEffect(() => {
     async function loadDashboard() {
       try {
-        const [guruResponse, kelasResponse] = await Promise.all([
-          fetch("/api/guru/me"),
-          fetch("/api/guru/siswa"),
+        const [
+          guruResponse,
+          kelasResponse,
+          asesmenResponse,
+          tugasResponse,
+        ] = await Promise.all([
+          fetch("/api/guru/me", { cache: "no-store" }),
+          fetch("/api/guru/siswa", { cache: "no-store" }),
+          fetch("/api/guru/asesmen", { cache: "no-store" }),
+          fetch("/api/guru/tugas", { cache: "no-store" }),
         ]);
 
         const guruData = await guruResponse.json();
         const kelasData = await kelasResponse.json();
+        const asesmenData = await asesmenResponse.json();
+        const tugasData = await tugasResponse.json();
 
         if (!guruResponse.ok) {
           throw new Error(
@@ -69,8 +91,38 @@ export default function GuruDashboard() {
           );
         }
 
+        if (!asesmenResponse.ok) {
+          throw new Error(
+            asesmenData.message || "Gagal mengambil data asesmen"
+          );
+        }
+
+        if (!tugasResponse.ok) {
+          throw new Error(
+            tugasData.message || "Gagal mengambil data tugas"
+          );
+        }
+
         setGuru(guruData.guru);
         setKelas(kelasData.kelas || []);
+
+        const daftarAsesmen: Asesmen[] =
+          asesmenData.asesmen || [];
+
+        const daftarTugas: Tugas[] =
+          tugasData.tugas || [];
+
+        setJumlahAsesmen(
+          daftarAsesmen.filter(
+            (item) => item.status === "AKTIF"
+          ).length
+        );
+
+        setJumlahTugas(
+          daftarTugas.filter(
+            (item) => item.status === "AKTIF"
+          ).length
+        );
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Terjadi kesalahan"
@@ -93,7 +145,6 @@ export default function GuruDashboard() {
     }
   }
 
-  // NAVIGASI SIDEBAR GURU
   function handleMenuClick(name: string) {
     setSidebarOpen(false);
 
@@ -161,7 +212,6 @@ export default function GuruDashboard() {
             : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        {/* LOGO */}
         <div className="px-7 pt-9 pb-8">
           <h1 className="text-xl font-bold italic leading-tight">
             EduLearn
@@ -170,7 +220,6 @@ export default function GuruDashboard() {
           </h1>
         </div>
 
-        {/* MENU NAVIGASI */}
         <nav className="px-3 space-y-2">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -192,7 +241,6 @@ export default function GuruDashboard() {
           })}
         </nav>
 
-        {/* LOGOUT */}
         <div className="mt-auto px-5 pb-8">
           <div className="border-t border-white/30 pt-5">
             <button
@@ -215,7 +263,6 @@ export default function GuruDashboard() {
 
       {/* MAIN CONTENT */}
       <div className="flex-1 min-w-0">
-        {/* HEADER - DISESUAIKAN DENGAN TAMPILAN TUGAS */}
         <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -239,12 +286,12 @@ export default function GuruDashboard() {
           {/* PROFIL GURU */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[#E9B9E9] flex items-center justify-center text-[#3925ED] font-bold">
-              {guru?.name?.charAt(0)?.toUpperCase() || "G"}
+              {guru.name?.charAt(0)?.toUpperCase() || "G"}
             </div>
 
             <div className="hidden sm:block">
               <p className="text-sm font-bold text-[#171044]">
-                {guru?.name || "Guru"}
+                {guru.name || "Guru"}
               </p>
               <p className="text-xs text-gray-500">Guru</p>
             </div>
@@ -288,16 +335,24 @@ export default function GuruDashboard() {
               </p>
             </div>
 
+            {/* CARD TUGAS AKTIF */}
             <div className="bg-[#E7B1E9] p-5 rounded-lg">
               <p className="text-sm text-[#352044]">
                 Tugas Aktif
               </p>
+
               <h3 className="text-3xl font-bold text-[#171044] mt-2">
-                -
+                {totalTugasAktif}
               </h3>
-              <p className="text-xs text-[#59415F]">
-                Belum terhubung
-              </p>
+
+              <div className="mt-2 space-y-1">
+                <p className="text-xs text-[#59415F]">
+                  Asesmen Aktif : {jumlahAsesmen}
+                </p>
+                <p className="text-xs text-[#59415F]">
+                  Tugas Aktif: {jumlahTugas}
+                </p>
+              </div>
             </div>
           </div>
 

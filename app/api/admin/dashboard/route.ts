@@ -28,6 +28,17 @@ export async function GET() {
 
     await connectDB();
 
+    // CEK DATA SEMUA AKUN ADMIN
+    const cekAdmin = await User.find({ role: "ADMIN" })
+      .select("_id name email username role status")
+      .lean();
+
+    console.log("=================================");
+    console.log("DATA ADMIN:", cekAdmin);
+    console.log("JUMLAH ADMIN:", cekAdmin.length);
+    console.log("=================================");
+
+    // HITUNG DATA DASHBOARD
     const [
       totalGuru,
       totalSiswa,
@@ -47,6 +58,7 @@ export async function GET() {
       User.countDocuments({ role: "WAKAKURI" }),
       Mapel.countDocuments({}),
 
+      // GRAFIK SISWA
       Siswa.aggregate([
         {
           $match: {
@@ -64,15 +76,18 @@ export async function GET() {
         },
       ]),
 
+      // 3 AKTIVITAS TERBARU
       Aktivitas.find({})
         .sort({ createdAt: -1 })
-        .limit(10)
+        .limit(3)
         .select("nama tindakan deskripsi createdAt")
         .lean(),
     ]);
 
+    // FORMAT GRAFIK 6 BULAN TERAKHIR
     const grafikSiswa = Array.from({ length: 6 }, (_, i) => {
       const date = new Date();
+
       date.setDate(1);
       date.setMonth(date.getMonth() - (5 - i));
 
@@ -91,6 +106,7 @@ export async function GET() {
       };
     });
 
+    // KIRIM DATA KE DASHBOARD
     return NextResponse.json({
       statistik: {
         totalGuru,
