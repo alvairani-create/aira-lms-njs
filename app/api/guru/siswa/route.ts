@@ -70,7 +70,6 @@ export async function GET(request: Request) {
           String(item._id)
         );
 
-        // MENDUKUNG KELAS BERUPA OBJECTID MAUPUN STRING
         const semuaSiswa = await Siswa.collection
           .find({
             $or: [
@@ -81,8 +80,30 @@ export async function GET(request: Request) {
           .sort({ nama: 1 })
           .toArray();
 
+        // HANYA SISWA AKTIF
         const siswaAktif = semuaSiswa.filter(
           (siswa) => siswa.status === "Aktif"
+        );
+
+        // AMBIL ID SISWA
+        const siswaIds = siswaAktif.map(
+          (siswa) => siswa._id
+        );
+
+        // AMBIL AKUN USER BERDASARKAN RELASI USER.SISWA
+        const daftarAkun = await User.find({
+          role: "MURID",
+          siswa: { $in: siswaIds },
+        })
+          .select("_id username siswa")
+          .lean();
+
+        // PEMETAAN USERNAME BERDASARKAN ID SISWA
+        const usernameMap = new Map(
+          daftarAkun.map((akun) => [
+            String(akun.siswa),
+            akun.username || "",
+          ])
         );
 
         return {
@@ -96,6 +117,11 @@ export async function GET(request: Request) {
             _id: String(siswa._id),
             nis: siswa.nis || "",
             nama: siswa.nama || "",
+
+            // USERNAME AKUN LOGIN SISWA
+            username:
+              usernameMap.get(String(siswa._id)) || "",
+
             kelas: String(siswa.kelas),
             jenisKelamin: siswa.jenisKelamin || "",
             status: siswa.status || "",

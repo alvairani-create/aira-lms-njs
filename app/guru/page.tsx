@@ -350,7 +350,7 @@ export default function GuruDashboard() {
                   Asesmen Aktif : {jumlahAsesmen}
                 </p>
                 <p className="text-xs text-[#59415F]">
-                  Tugas Aktif: {jumlahTugas}
+                  Tugas Aktif   : {jumlahTugas}
                 </p>
               </div>
             </div>

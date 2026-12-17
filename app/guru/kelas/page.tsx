@@ -30,6 +30,7 @@ type Siswa = {
   _id: string;
   nis: string;
   nama: string;
+  username?: string;
   jenisKelamin: string;
   status: "Aktif" | "Nonaktif";
 };
@@ -38,7 +39,9 @@ export default function GuruKelasPage() {
   const [guru, setGuru] = useState<Guru | null>(null);
   const [kelas, setKelas] = useState<Kelas[]>([]);
   const [siswa, setSiswa] = useState<Siswa[]>([]);
-  const [kelasTerpilih, setKelasTerpilih] = useState<Kelas | null>(null);
+  const [kelasTerpilih, setKelasTerpilih] =
+    useState<Kelas | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -62,11 +65,15 @@ export default function GuruKelasPage() {
       const guruData = await guruResponse.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Gagal mengambil data siswa");
+        throw new Error(
+          data.message || "Gagal mengambil data siswa"
+        );
       }
 
       if (!guruResponse.ok) {
-        throw new Error(guruData.message || "Gagal mengambil profil Guru");
+        throw new Error(
+          guruData.message || "Gagal mengambil profil Guru"
+        );
       }
 
       setGuru(guruData.guru);
@@ -75,7 +82,9 @@ export default function GuruKelasPage() {
       setKelasTerpilih(data.kelasTerpilih || null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Terjadi kesalahan"
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan"
       );
     } finally {
       setLoading(false);
@@ -102,7 +111,7 @@ export default function GuruKelasPage() {
   }
 
   const filteredSiswa = siswa.filter((item) =>
-    `${item.nama} ${item.nis}`
+    `${item.nama} ${item.nis} ${item.username || ""}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
@@ -118,6 +127,7 @@ export default function GuruKelasPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F7FC] flex">
+
       {/* SIDEBAR */}
       <aside
         className={`fixed lg:static inset-y-0 left-0 z-40 w-[210px] bg-[#08003D] text-white flex flex-col transition-transform duration-300 ${
@@ -126,7 +136,6 @@ export default function GuruKelasPage() {
             : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        {/* LOGO */}
         <div className="px-7 pt-9 pb-8">
           <h1 className="text-xl font-bold italic leading-tight">
             EduLearn
@@ -135,7 +144,6 @@ export default function GuruKelasPage() {
           </h1>
         </div>
 
-        {/* MENU NAVIGASI */}
         <nav className="px-3 space-y-2">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -158,7 +166,6 @@ export default function GuruKelasPage() {
           })}
         </nav>
 
-        {/* LOGOUT */}
         <div className="mt-auto px-5 pb-8">
           <div className="border-t border-white/30 pt-5">
             <button
@@ -181,7 +188,8 @@ export default function GuruKelasPage() {
 
       {/* MAIN CONTENT */}
       <div className="flex-1 min-w-0">
-        {/* HEADER - SAMA DENGAN TAMPILAN TUGAS */}
+
+        {/* HEADER */}
         <header className="min-h-[90px] bg-white border-b border-gray-100 px-5 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -212,12 +220,15 @@ export default function GuruKelasPage() {
               <p className="text-sm font-bold text-[#171044]">
                 {guru?.name || "Guru"}
               </p>
-              <p className="text-xs text-gray-500">Guru</p>
+              <p className="text-xs text-gray-500">
+                Guru
+              </p>
             </div>
           </div>
         </header>
 
         <main className="p-5 md:p-8">
+
           {/* ERROR */}
           {error && (
             <div className="mb-5 p-3 rounded-lg bg-red-50 text-red-600 text-sm">
@@ -227,6 +238,7 @@ export default function GuruKelasPage() {
 
           {/* DAFTAR KELAS DAN TABEL SISWA */}
           <div className="grid grid-cols-1 xl:grid-cols-[235px_minmax(0,1fr)] gap-5">
+
             {/* DAFTAR KELAS */}
             <section className="bg-white shadow-sm rounded-lg p-4">
               <h3 className="font-bold text-[#171044] mb-4">
@@ -274,6 +286,7 @@ export default function GuruKelasPage() {
 
             {/* TABEL SISWA */}
             <section className="bg-white shadow-sm rounded-lg p-4 min-w-0">
+
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
                   <h3 className="font-bold text-[#171044]">
@@ -301,13 +314,13 @@ export default function GuruKelasPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-sm">
+                <table className="w-full min-w-[680px] text-sm">
                   <thead>
                     <tr className="bg-[#EEEEF2] text-[#171044] text-left">
                       <th className="p-3">No</th>
                       <th className="p-3">Nama Siswa</th>
                       <th className="p-3">NIS</th>
-                      <th className="p-3">Email</th>
+                      <th className="p-3">Username Login</th>
                       <th className="p-3">Status</th>
                     </tr>
                   </thead>
@@ -337,14 +350,22 @@ export default function GuruKelasPage() {
                           key={item._id}
                           className="border-b border-gray-100"
                         >
-                          <td className="p-3">{index + 1}</td>
+                          <td className="p-3">
+                            {index + 1}
+                          </td>
+
                           <td className="p-3 font-medium">
                             {item.nama}
                           </td>
-                          <td className="p-3">{item.nis}</td>
-                          <td className="p-3 text-gray-400">
-                            Belum tersedia
+
+                          <td className="p-3">
+                            {item.nis}
                           </td>
+
+                          <td className="p-3 text-gray-600">
+                            {item.username || "Belum tersedia"}
+                          </td>
+
                           <td className="p-3">
                             <span
                               className={`px-2 py-1 rounded text-xs ${

@@ -16,6 +16,14 @@ import {
   Trash2,
 } from "lucide-react";
 
+type Kurikulum = {
+  _id: string;
+  namaKurikulum: string;
+  berlaku: string | number;
+  deskripsi: string;
+  status: string;
+};
+
 const initialForm = {
   namaKurikulum: "",
   berlaku: "",
@@ -34,14 +42,28 @@ const menu = [
 ];
 
 export default function ManajemenKurikulum() {
-  const [kurikulum, setKurikulum] = useState([]);
+  const [kurikulum, setKurikulum] = useState<Kurikulum[]>([]);
   const [form, setForm] = useState({ ...initialForm });
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // STATUS OTOMATIS BERDASARKAN TAHUN
+  function getStatusKurikulum(berlaku: string | number) {
+    const tahunBerlaku = Number(berlaku);
+    const tahunSekarang = new Date().getFullYear();
+
+    if (!tahunBerlaku || !Number.isFinite(tahunBerlaku)) {
+      return "Tidak Aktif";
+    }
+
+    return tahunBerlaku >= tahunSekarang
+      ? "Aktif"
+      : "Tidak Aktif";
+  }
 
   async function loadData() {
     try {
@@ -63,7 +85,9 @@ export default function ManajemenKurikulum() {
         Array.isArray(result.kurikulum) ? result.kurikulum : []
       );
     } catch (err) {
-      setError(err.message || "Terjadi kesalahan");
+      setError(
+        err instanceof Error ? err.message : "Terjadi kesalahan"
+      );
     } finally {
       setLoading(false);
     }
@@ -80,26 +104,31 @@ export default function ManajemenKurikulum() {
     setShowForm(true);
   }
 
-  function openEdit(item) {
+  function openEdit(item: Kurikulum) {
     setEditing(item._id);
 
     setForm({
       namaKurikulum: item.namaKurikulum || "",
-      berlaku: item.berlaku || "",
+      berlaku: String(item.berlaku || ""),
       deskripsi: item.deskripsi || "",
-      status: item.status || "Aktif",
+      status: getStatusKurikulum(item.berlaku),
     });
 
     setError("");
     setShowForm(true);
   }
 
-  async function saveKurikulum(e) {
+  async function saveKurikulum(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     try {
       setSaving(true);
       setError("");
+
+      const dataForm = {
+        ...form,
+        status: getStatusKurikulum(form.berlaku),
+      };
 
       const response = await fetch(
         editing
@@ -111,7 +140,7 @@ export default function ManajemenKurikulum() {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify(form),
+          body: JSON.stringify(dataForm),
         }
       );
 
@@ -129,13 +158,15 @@ export default function ManajemenKurikulum() {
 
       alert(result.message);
     } catch (err) {
-      setError(err.message || "Gagal menyimpan data");
+      setError(
+        err instanceof Error ? err.message : "Gagal menyimpan data"
+      );
     } finally {
       setSaving(false);
     }
   }
 
-  async function deleteKurikulum(id) {
+  async function deleteKurikulum(id: string) {
     const yakin = confirm("Yakin ingin menghapus kurikulum ini?");
 
     if (!yakin) return;
@@ -155,7 +186,9 @@ export default function ManajemenKurikulum() {
       await loadData();
       alert(result.message);
     } catch (err) {
-      alert(err.message || "Gagal menghapus data");
+      alert(
+        err instanceof Error ? err.message : "Gagal menghapus data"
+      );
     }
   }
 
@@ -179,7 +212,9 @@ export default function ManajemenKurikulum() {
       {/* SIDEBAR */}
       <aside
         className={`fixed lg:sticky top-0 inset-y-0 left-0 z-50 w-[210px] h-screen bg-[#08003D] text-white flex flex-col shrink-0 transition-transform duration-300 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          sidebarOpen
+            ? "translate-x-0"
+            : "-translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="px-7 pt-9 pb-8 flex items-center justify-between">
@@ -274,7 +309,6 @@ export default function ManajemenKurikulum() {
 
         {/* CONTENT */}
         <main className="bg-[#F7F7FC] p-5 md:p-8 lg:p-10 min-h-[calc(100vh-90px)]">
-          {/* ERROR */}
           {error && (
             <div className="mb-5 p-3 rounded-lg bg-red-50 border border-red-100 text-red-600 text-sm">
               {error}
@@ -292,9 +326,8 @@ export default function ManajemenKurikulum() {
             </button>
           </div>
 
-          {/* TABEL DATA KURIKULUM */}
+          {/* TABEL */}
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-            {/* JUDUL TABEL */}
             <div className="px-5 py-5 border-b border-gray-100">
               <h3 className="text-base font-bold text-[#171044]">
                 Data Kurikulum
@@ -332,60 +365,64 @@ export default function ManajemenKurikulum() {
                       </td>
                     </tr>
                   ) : (
-                    kurikulum.map((item, index) => (
-                      <tr
-                        key={item._id}
-                        className="border-b border-gray-100 text-sm text-gray-700 hover:bg-[#FAF9FD] transition"
-                      >
-                        <td className="p-4">{index + 1}</td>
+                    kurikulum.map((item, index) => {
+                      const status = getStatusKurikulum(item.berlaku);
 
-                        <td className="p-4 font-medium text-[#171044]">
-                          {item.namaKurikulum}
-                        </td>
+                      return (
+                        <tr
+                          key={item._id}
+                          className="border-b border-gray-100 text-sm text-gray-700 hover:bg-[#FAF9FD] transition"
+                        >
+                          <td className="p-4">{index + 1}</td>
 
-                        <td className="p-4">{item.berlaku}</td>
+                          <td className="p-4 font-medium text-[#171044]">
+                            {item.namaKurikulum}
+                          </td>
 
-                        <td className="p-4 max-w-[250px]">
-                          <p className="line-clamp-2">
-                            {item.deskripsi}
-                          </p>
-                        </td>
+                          <td className="p-4">{item.berlaku}</td>
 
-                        <td className="p-4">
-                          <span
-                            className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${
-                              item.status === "Aktif"
-                                ? "bg-green-50 text-green-700"
-                                : "bg-red-50 text-red-600"
-                            }`}
-                          >
-                            {item.status}
-                          </span>
-                        </td>
+                          <td className="p-4 max-w-[250px]">
+                            <p className="line-clamp-2">
+                              {item.deskripsi}
+                            </p>
+                          </td>
 
-                        <td className="p-4">
-                          <div className="flex justify-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEdit(item)}
-                              title="Edit"
-                              className="p-2 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition"
+                          <td className="p-4">
+                            <span
+                              className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${
+                                status === "Aktif"
+                                  ? "bg-green-50 text-green-700"
+                                  : "bg-red-50 text-red-600"
+                              }`}
                             >
-                              <Pencil size={15} />
-                            </button>
+                              {status}
+                            </span>
+                          </td>
 
-                            <button
-                              type="button"
-                              onClick={() => deleteKurikulum(item._id)}
-                              title="Hapus"
-                              className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                          <td className="p-4">
+                            <div className="flex justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openEdit(item)}
+                                title="Edit"
+                                className="p-2 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition"
+                              >
+                                <Pencil size={15} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => deleteKurikulum(item._id)}
+                                title="Hapus"
+                                className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -416,7 +453,7 @@ export default function ManajemenKurikulum() {
             </div>
 
             <div className="space-y-4">
-              {/* NAMA KURIKULUM */}
+              {/* NAMA */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Nama Kurikulum
@@ -437,7 +474,7 @@ export default function ManajemenKurikulum() {
                 />
               </div>
 
-              {/* BERLAKU */}
+              {/* TAHUN BERLAKU */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Tahun Berlaku
@@ -453,11 +490,16 @@ export default function ManajemenKurikulum() {
                     setForm({
                       ...form,
                       berlaku: e.target.value,
+                      status: getStatusKurikulum(e.target.value),
                     })
                   }
-                  placeholder="Contoh: 2024"
+                  placeholder="Contoh: 2026"
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10"
                 />
+
+                <p className="text-xs text-gray-500 mt-2">
+                  Status otomatis mengikuti tahun berlaku.
+                </p>
               </div>
 
               {/* DESKRIPSI */}
@@ -481,25 +523,23 @@ export default function ManajemenKurikulum() {
                 />
               </div>
 
-              {/* STATUS */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Status
-                </label>
+              {/* PREVIEW STATUS */}
+              <div className="bg-[#F7F7FC] rounded-lg p-3">
+                <p className="text-xs text-gray-500 mb-2">
+                  Status kurikulum saat ini
+                </p>
 
-                <select
-                  value={form.status}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      status: e.target.value,
-                    })
-                  }
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#3925ED] focus:ring-2 focus:ring-[#3925ED]/10 bg-white"
+                <span
+                  className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${
+                    getStatusKurikulum(form.berlaku) === "Aktif"
+                      ? "bg-green-50 text-green-700"
+                      : "bg-red-50 text-red-600"
+                  }`}
                 >
-                  <option value="Aktif">Aktif</option>
-                  <option value="Nonaktif">Nonaktif</option>
-                </select>
+                  {form.berlaku
+                    ? getStatusKurikulum(form.berlaku)
+                    : "Belum ditentukan"}
+                </span>
               </div>
             </div>
 
